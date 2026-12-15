@@ -10,39 +10,36 @@ const router = Router();
 
 const ACAO_POR_CATEGORIA = { livro: "lendo", jogo: "jogando", serie: "assistindo" };
 
-function usuarioOuErro(id) {
-  const usuario = db.prepare("SELECT * FROM usuarios WHERE id = ?").get(id);
+async function usuarioOuErro(id) {
+  const usuario = await db.um("SELECT * FROM usuarios WHERE id = $1", [id]);
   if (!usuario) throw new ErroHttp(404, "Usuário não encontrado.");
   return usuario;
 }
 
 // GET /api/usuarios?q=&limite=   |   GET /api/usuarios?ids=1,2,3  (usado pelo serviço social)
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   const { limite, offset } = paginacao(req.query, 50, 200);
   const q = texto(req.query.q, 60);
 
   if (typeof req.query.ids === "string") {
     const ids = [...new Set(req.query.ids.split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 200);
     if (ids.length === 0) return res.json([]);
-    const linhas = db
-      .prepare(`SELECT * FROM usuarios WHERE id IN (${ids.map(() => "?").join(",")})`)
-      .all(...ids);
+    const linhas = await db.todos("SELECT * FROM usuarios WHERE id = ANY($1::int[])", [ids]);
     return res.json(linhas.map(usuarioBasico));
   }
 
   const linhas = q
-    ? db
-        .prepare(
-          `SELECT * FROM usuarios WHERE nome LIKE ? ESCAPE '\\' OR usuario LIKE ? ESCAPE '\\'
-           ORDER BY nome COLLATE NOCASE LIMIT ? OFFSET ?`
-        )
-        .all(like(q), like(q), limite, offset)
-    : db.prepare("SELECT * FROM usuarios ORDER BY nome COLLATE NOCASE LIMIT ? OFFSET ?").all(limite, offset);
+    ? await db.todos(
+        `SELECT * FROM usuarios WHERE nome ILIKE $1 ESCAPE '\\' OR usuario ILIKE $1 ESCAPE '\\'
+         ORDER BY LOWER(nome) LIMIT $2 OFFSET $3`,
+        [like(q), limite, offset]
+      )
+    : await db.todos("SELECT * FROM usuarios ORDER BY LOWER(nome) LIMIT $1 OFFSET $2", [limite, offset]);
   res.json(linhas.map(usuarioBasico));
 });
 
 // PUT /api/usuarios/me  { nome, bio, foto, infos:[{rotulo,valor}] }
-router.put("/me", exigirLogin, (req, res) => {
+router.put("/me", exigirLogin, async (req, res) => {
   const nome = texto(req.body.nome, 60);
   if (!nome) throw new ErroHttp(400, "Informe seu nome.");
 
@@ -53,19 +50,16 @@ router.put("/me", exigirLogin, (req, res) => {
         .slice(0, 8)
     : [];
 
-  db.prepare("UPDATE usuarios SET nome = ?, bio = ?, foto = ?, infos = ? WHERE id = ?").run(
-    nome,
-    texto(req.body.bio, 300),
-    texto(req.body.foto, 500),
-    JSON.stringify(infos),
-    req.usuario.id
+  const usuario = await db.um(
+    "UPDATE usuarios SET nome = $1, bio = $2, foto = $3, infos = $4::jsonb WHERE id = $5 RETURNING *",
+    [nome, texto(req.body.bio, 300), texto(req.body.foto, 500), JSON.stringify(infos), req.usuario.id]
   );
-  res.json({ usuario: usuarioCompleto(usuarioOuErro(req.usuario.id)) });
+  res.json({ usuario: usuarioCompleto(usuario) });
 });
 
 // DELETE /api/usuarios/me  (apaga a conta e tudo que é dela)
-router.delete("/me", exigirLogin, (req, res) => {
-  db.prepare("DELETE FROM usuarios WHERE id = ?").run(req.usuario.id);
+router.delete("/me", exigirLogin, async (req, res) => {
+  await db.query("DELETE FROM usuarios WHERE id = $1", [req.usuario.id]);
   removerUsuario(req.usuario.id);
   favoritos.removerUsuario(req.usuario.id);
   wishlist.removerUsuario(req.usuario.id);
@@ -74,7 +68,7 @@ router.delete("/me", exigirLogin, (req, res) => {
 
 // GET /api/usuarios/:id  (perfil público; seguidores/seguindo/euSigo vêm do serviço social)
 router.get("/:id", loginOpcional, async (req, res) => {
-  const usuario = usuarioOuErro(idParam(req.params.id));
+  const usuario = await usuarioOuErro(idParam(req.params.id));
   const { seguidores, seguindo, euSigo } = await contagens(usuario.id, req.usuario?.id);
 
   const { email, ...publico } = usuarioCompleto(usuario);
@@ -86,78 +80,80 @@ router.get("/:id", loginOpcional, async (req, res) => {
 
 // GET /api/usuarios/:id/resumo  (início do perfil: rotação, atividade, estatísticas, fila)
 router.get("/:id/resumo", async (req, res) => {
-  const usuario = usuarioOuErro(idParam(req.params.id));
+  const usuario = await usuarioOuErro(idParam(req.params.id));
 
-  const rotacaoLinhas = db
-    .prepare(
+  const [rotacaoLinhas, idsFila, atividadeLinhas] = await Promise.all([
+    db.todos(
       `SELECT o.* FROM rotacao r JOIN obras o ON o.id = r.obra_id
-       WHERE r.usuario_id = ? ORDER BY r.criado_em, o.id`
-    )
-    .all(usuario.id);
+       WHERE r.usuario_id = $1 ORDER BY r.criado_em, o.id`,
+      [usuario.id]
+    ),
+    wishlistRecentes(usuario.id, 3),
+    db.todos(
+      `${SELECT_LOG} WHERE l.usuario_id = $1 ORDER BY l.data DESC, l.id DESC LIMIT 3`,
+      [usuario.id]
+    ),
+  ]);
+
   const rotacao = { lendo: [], jogando: [], assistindo: [] };
   for (const o of rotacaoLinhas) rotacao[ACAO_POR_CATEGORIA[o.categoria]].push(obraResumo(o));
 
   // fila = 3 últimas da wishlist (que é do serviço services/wishlist; fora do ar = fila vazia)
-  const idsFila = await wishlistRecentes(usuario.id, 3);
-  const obrasFila = idsFila.length
+  const idsValidos = idsFila.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  const obrasFila = idsValidos.length
     ? new Map(
-        db
-          .prepare(`SELECT * FROM obras WHERE id IN (${idsFila.map(() => "?").join(",")})`)
-          .all(...idsFila)
-          .map((o) => [o.id, o])
+        (await db.todos("SELECT * FROM obras WHERE id = ANY($1::int[])", [idsValidos])).map((o) => [o.id, o])
       )
     : new Map();
-  const fila = idsFila.map((id) => obrasFila.get(id)).filter(Boolean).map(obraResumo);
+  const fila = idsValidos.map((id) => obrasFila.get(id)).filter(Boolean).map(obraResumo);
 
-  const atividade = db
-    .prepare(`${SELECT_LOG} WHERE l.usuario_id = ? ORDER BY l.data DESC, l.id DESC LIMIT 3`)
-    .all(usuario.id)
-    .map(logJson);
+  const atividade = atividadeLinhas.map(logJson);
 
-  const anoAtual = String(new Date().getFullYear());
-  const estatisticas = [
-    { categoria: "livro", nome: "livros", cor: "#7A81E1" },
-    { categoria: "serie", nome: "séries", cor: "#f1d37f" },
-    { categoria: "jogo", nome: "jogos", cor: "#75D9E6" },
-  ].map(({ categoria, nome, cor }) => ({
-    nome,
-    cor,
-    total: db
-      .prepare(
-        `SELECT COUNT(DISTINCT l.obra_id) AS n FROM logs l JOIN obras o ON o.id = l.obra_id
-         WHERE l.usuario_id = ? AND o.categoria = ?`
-      )
-      .get(usuario.id, categoria).n,
-    ano: db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM logs l JOIN obras o ON o.id = l.obra_id
-         WHERE l.usuario_id = ? AND o.categoria = ? AND substr(l.data, 1, 4) = ?`
-      )
-      .get(usuario.id, categoria, anoAtual).n,
-  }));
+  const anoAtual = new Date().getFullYear();
+  const estatisticas = await Promise.all(
+    [
+      { categoria: "livro", nome: "livros", cor: "#7A81E1" },
+      { categoria: "serie", nome: "séries", cor: "#f1d37f" },
+      { categoria: "jogo", nome: "jogos", cor: "#75D9E6" },
+    ].map(async ({ categoria, nome, cor }) => {
+      const [totalLinha, anoLinha] = await Promise.all([
+        db.um(
+          `SELECT COUNT(DISTINCT l.obra_id)::int AS n FROM logs l JOIN obras o ON o.id = l.obra_id
+           WHERE l.usuario_id = $1 AND o.categoria = $2`,
+          [usuario.id, categoria]
+        ),
+        db.um(
+          `SELECT COUNT(*)::int AS n FROM logs l JOIN obras o ON o.id = l.obra_id
+           WHERE l.usuario_id = $1 AND o.categoria = $2 AND EXTRACT(YEAR FROM l.data)::int = $3`,
+          [usuario.id, categoria, anoAtual]
+        ),
+      ]);
+      return { nome, cor, total: totalLinha.n, ano: anoLinha.n };
+    })
+  );
 
   res.json({ rotacao, fila, atividade, estatisticas });
 });
 
 // GET /api/usuarios/:id/logs?apenasReviews=1
-router.get("/:id/logs", (req, res) => {
-  const usuario = usuarioOuErro(idParam(req.params.id));
+router.get("/:id/logs", async (req, res) => {
+  const usuario = await usuarioOuErro(idParam(req.params.id));
   const filtro = req.query.apenasReviews === "1" ? "AND l.texto <> ''" : "";
-  const linhas = db
-    .prepare(`${SELECT_LOG} WHERE l.usuario_id = ? ${filtro} ORDER BY l.data DESC, l.id DESC`)
-    .all(usuario.id);
+  const linhas = await db.todos(
+    `${SELECT_LOG} WHERE l.usuario_id = $1 ${filtro} ORDER BY l.data DESC, l.id DESC`,
+    [usuario.id]
+  );
   res.json(linhas.map(logJson));
 });
 
 // GET /api/usuarios/:id/acervo  (obras que a pessoa já registrou)
-router.get("/:id/acervo", (req, res) => {
-  const usuario = usuarioOuErro(idParam(req.params.id));
-  const linhas = db
-    .prepare(
-      `SELECT o.*, MAX(l.data) AS ultimo FROM logs l JOIN obras o ON o.id = l.obra_id
-       WHERE l.usuario_id = ? GROUP BY o.id ORDER BY ultimo DESC, o.id DESC`
-    )
-    .all(usuario.id);
+router.get("/:id/acervo", async (req, res) => {
+  const usuario = await usuarioOuErro(idParam(req.params.id));
+  const linhas = await db.todos(
+    `SELECT o.*, MAX(l.data) AS ultimo FROM logs l JOIN obras o ON o.id = l.obra_id
+     WHERE l.usuario_id = $1 GROUP BY o.id ORDER BY ultimo DESC, o.id DESC`,
+    [usuario.id]
+  );
   res.json(linhas.map(obraResumo));
 });
 

@@ -1,27 +1,34 @@
 // Teste de integração: sobe a API com banco em memória e percorre os CRUDs.
 // Rodar com: npm test
 process.env.NODE_ENV = "test";
-process.env.DB_PATH = ":memory:";
+process.env.SEED = "false";
 process.env.JWT_SECRET = "teste";
 
 import http from "node:http";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
+const { pool } = await import("../src/db.js");
+const { popularSeVazio } = await import("../src/seed.js");
 const { app } = await import("../src/index.js");
 
 let servidor;
 let base;
 
 before(async () => {
+  await pool.query(
+    "TRUNCATE usuarios, obras, logs, notas, favoritos, wishlist, rotacao, listas, lista_obras, seguidores RESTART IDENTITY CASCADE"
+  );
+  await popularSeVazio();
   await new Promise((ok) => {
     servidor = app.listen(0, ok);
   });
   base = `http://127.0.0.1:${servidor.address().port}/api`;
 });
-after(() => {
-  servidor.close();
+after(async () => {
+  await new Promise((ok) => servidor.close(ok));
   for (const s of servicosFalsos) s.close();
+  await pool.end();
 });
 
 // Serviços falsos de favoritos e wishlist (os de verdade ficam em services/ e têm testes próprios).

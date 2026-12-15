@@ -24,27 +24,27 @@ export function conferirSenha(senha, armazenado) {
 export const gerarToken = (usuarioId) =>
   jwt.sign({ sub: usuarioId }, SEGREDO, { expiresIn: "7d" });
 
-function usuarioDoToken(req) {
+async function usuarioDoToken(req) {
   const cabecalho = req.headers.authorization || "";
   if (!cabecalho.startsWith("Bearer ")) return null;
   try {
     const { sub } = jwt.verify(cabecalho.slice(7), SEGREDO);
-    return db.prepare("SELECT id, nome, usuario FROM usuarios WHERE id = ?").get(sub) ?? null;
+    return await db.um("SELECT id, nome, usuario FROM usuarios WHERE id = $1", [sub]);
   } catch {
     return null;
   }
 }
 
 // Exige login: coloca o usuário em req.usuario
-export function exigirLogin(req, _res, next) {
-  const usuario = usuarioDoToken(req);
+export async function exigirLogin(req, _res, next) {
+  const usuario = await usuarioDoToken(req);
   if (!usuario) throw new ErroHttp(401, "Faça login para continuar.");
   req.usuario = usuario;
   next();
 }
 
 // Login opcional: req.usuario fica null se não houver token válido
-export function loginOpcional(req, _res, next) {
-  req.usuario = usuarioDoToken(req);
+export async function loginOpcional(req, _res, next) {
+  req.usuario = await usuarioDoToken(req);
   next();
 }

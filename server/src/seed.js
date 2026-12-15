@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { db, transacao } from "./db.js";
+import { db, inicializarBanco, pool, transacao } from "./db.js";
 import { gerarHash } from "./auth.js";
 
 // Dados de exemplo (baseados nos mocks que existiam no front).
@@ -50,63 +50,72 @@ const USUARIOS = [
   { k: "diego", nome: "Diego Alves", usuario: "diegoalves", email: "diegoalves@email.com" },
 ];
 
-export function popularSeVazio() {
-  if (db.prepare("SELECT COUNT(*) AS n FROM obras").get().n > 0) return false;
+export async function popularSeVazio() {
+  const { n } = await db.um("SELECT COUNT(*)::int AS n FROM obras");
+  if (n > 0) return false;
 
   const ano = new Date().getFullYear();
   const dia = (mes, d) => `${ano}-${String(mes).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   const obra = {};
   const usuario = {};
 
-  transacao(() => {
+  await transacao(async (tx) => {
     const hash = gerarHash(SENHA_PADRAO);
     for (const u of USUARIOS) {
-      usuario[u.k] = db
-        .prepare("INSERT INTO usuarios (nome, usuario, email, senha_hash, foto, bio, infos) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .run(u.nome, u.usuario, u.email, hash, u.foto ?? "", u.bio ?? "", JSON.stringify(u.infos ?? [])).lastInsertRowid;
+      const { id } = await tx.um(
+        "INSERT INTO usuarios (nome, usuario, email, senha_hash, foto, bio, infos) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) RETURNING id",
+        [u.nome, u.usuario, u.email, hash, u.foto ?? "", u.bio ?? "", JSON.stringify(u.infos ?? [])]
+      );
+      usuario[u.k] = id;
     }
 
     for (const o of OBRAS) {
-      obra[o.k] = db
-        .prepare("INSERT INTO obras (titulo, ano, categoria, imagem, autor, generos, sinopse) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .run(o.titulo, o.ano, o.categoria, o.imagem ?? null, o.autor, JSON.stringify(o.generos ?? []), o.sinopse ?? "").lastInsertRowid;
+      const { id } = await tx.um(
+        "INSERT INTO obras (titulo, ano, categoria, imagem, autor, generos, sinopse) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7) RETURNING id",
+        [o.titulo, o.ano, o.categoria, o.imagem ?? null, o.autor, JSON.stringify(o.generos ?? []), o.sinopse ?? ""]
+      );
+      obra[o.k] = id;
     }
 
     const ana = usuario.ana;
 
     // Logs da Ana (atividade recente, acervo e estatísticas)
-    const log = (u, o, data, { nota = 0, texto = "", spoiler = 0, jaFeito = 0 } = {}) => {
-      db.prepare("INSERT INTO logs (usuario_id, obra_id, nota, texto, spoiler, ja_feito, data) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .run(u, obra[o], nota, texto, spoiler, jaFeito, data);
+    const log = async (u, o, data, { nota = 0, texto = "", spoiler = false, jaFeito = false } = {}) => {
+      await tx.query(
+        "INSERT INTO logs (usuario_id, obra_id, nota, texto, spoiler, ja_feito, data) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [u, obra[o], nota, texto, spoiler, jaFeito, data]
+      );
       if (nota > 0) {
-        db.prepare("INSERT INTO notas (usuario_id, obra_id, nota) VALUES (?, ?, ?) ON CONFLICT (usuario_id, obra_id) DO UPDATE SET nota = excluded.nota")
-          .run(u, obra[o], nota);
+        await tx.query(
+          "INSERT INTO notas (usuario_id, obra_id, nota) VALUES ($1, $2, $3) ON CONFLICT (usuario_id, obra_id) DO UPDATE SET nota = EXCLUDED.nota",
+          [u, obra[o], nota]
+        );
       }
     };
-    log(ana, "duna", dia(10, 15), { nota: 4.5, texto: "Um clássico que merece a fama. A construção de mundo é impressionante." });
-    log(ana, "andor", dia(10, 14), { nota: 4 });
-    log(ana, "silksong", dia(10, 13));
-    log(ana, "balatro", dia(10, 10), { nota: 4, jaFeito: 1 });
-    log(ana, "1984", dia(9, 28), { nota: 5, texto: "Atual demais para um livro de 1949." });
-    log(ana, "hades", dia(9, 12), { nota: 4.5 });
-    log(ana, "dark", dia(8, 30), { nota: 4 });
-    log(ana, "hobbit", dia(8, 2), { nota: 4 });
+    await log(ana, "duna", dia(10, 15), { nota: 4.5, texto: "Um clássico que merece a fama. A construção de mundo é impressionante." });
+    await log(ana, "andor", dia(10, 14), { nota: 4 });
+    await log(ana, "silksong", dia(10, 13));
+    await log(ana, "balatro", dia(10, 10), { nota: 4, jaFeito: true });
+    await log(ana, "1984", dia(9, 28), { nota: 5, texto: "Atual demais para um livro de 1949." });
+    await log(ana, "hades", dia(9, 12), { nota: 4.5 });
+    await log(ana, "dark", dia(8, 30), { nota: 4 });
+    await log(ana, "hobbit", dia(8, 2), { nota: 4 });
 
     // Reviews da comunidade em Balatro
-    log(usuario.anasouza, "balatro", dia(10, 9), { nota: 4.5, texto: "Um clássico que merece a fama." });
-    log(usuario.bruno, "balatro", dia(10, 8), { nota: 4, texto: "O final mexeu comigo.", spoiler: 1 });
-    log(usuario.carla, "balatro", dia(10, 7), { nota: 5, texto: "Gostei!!" });
-    log(usuario.diego, "severance", dia(10, 6), { nota: 5, texto: "Que série. Terminei em dois dias." });
+    await log(usuario.anasouza, "balatro", dia(10, 9), { nota: 4.5, texto: "Um clássico que merece a fama." });
+    await log(usuario.bruno, "balatro", dia(10, 8), { nota: 4, texto: "O final mexeu comigo.", spoiler: true });
+    await log(usuario.carla, "balatro", dia(10, 7), { nota: 5, texto: "Gostei!!" });
+    await log(usuario.diego, "severance", dia(10, 6), { nota: 5, texto: "Que série. Terminei em dois dias." });
 
     // Favoritos, rotação e wishlist da Ana
     for (const o of ["alice", "1984", "twinpeaks", "hollowknight", "celeste", "hades", "balatro", "stardew"]) {
-      db.prepare("INSERT INTO favoritos (usuario_id, obra_id) VALUES (?, ?)").run(ana, obra[o]);
+      await tx.query("INSERT INTO favoritos (usuario_id, obra_id) VALUES ($1, $2)", [ana, obra[o]]);
     }
     for (const o of ["onepiece", "neuromancer", "cuphead", "twinpeaks", "dark", "arcane", "screamqueens"]) {
-      db.prepare("INSERT INTO rotacao (usuario_id, obra_id) VALUES (?, ?)").run(ana, obra[o]);
+      await tx.query("INSERT INTO rotacao (usuario_id, obra_id) VALUES ($1, $2)", [ana, obra[o]]);
     }
     for (const o of ["duna", "severance", "celeste"]) {
-      db.prepare("INSERT INTO wishlist (usuario_id, obra_id) VALUES (?, ?)").run(ana, obra[o]);
+      await tx.query("INSERT INTO wishlist (usuario_id, obra_id) VALUES ($1, $2)", [ana, obra[o]]);
     }
 
     // Listas da Ana
@@ -119,13 +128,18 @@ export function popularSeVazio() {
       ["Clássicos", "O básico bem feito.", ["duna"]],
     ];
     for (const [titulo, descricao, obras] of listas) {
-      const id = db.prepare("INSERT INTO listas (usuario_id, titulo, descricao) VALUES (?, ?, ?)").run(ana, titulo, descricao).lastInsertRowid;
-      obras.forEach((o, i) => db.prepare("INSERT INTO lista_obras (lista_id, obra_id, posicao) VALUES (?, ?, ?)").run(id, obra[o], i));
+      const { id } = await tx.um(
+        "INSERT INTO listas (usuario_id, titulo, descricao) VALUES ($1, $2, $3) RETURNING id",
+        [ana, titulo, descricao]
+      );
+      for (const [i, o] of obras.entries()) {
+        await tx.query("INSERT INTO lista_obras (lista_id, obra_id, posicao) VALUES ($1, $2, $3)", [id, obra[o], i]);
+      }
     }
 
     // Quem segue quem
     for (const [a, b] of [["ana", "anasouza"], ["ana", "bruno"], ["anasouza", "ana"], ["bruno", "ana"], ["carla", "ana"]]) {
-      db.prepare("INSERT INTO seguidores (seguidor_id, seguido_id) VALUES (?, ?)").run(usuario[a], usuario[b]);
+      await tx.query("INSERT INTO seguidores (seguidor_id, seguido_id) VALUES ($1, $2)", [usuario[a], usuario[b]]);
     }
   });
 
@@ -135,5 +149,10 @@ export function popularSeVazio() {
 
 // `npm run seed` roda este arquivo direto
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (!popularSeVazio()) console.log("[seed] O banco já tem dados; nada a fazer.");
+  try {
+    await inicializarBanco();
+    if (!(await popularSeVazio())) console.log("[seed] O banco já tem dados; nada a fazer.");
+  } finally {
+    await pool.end();
+  }
 }

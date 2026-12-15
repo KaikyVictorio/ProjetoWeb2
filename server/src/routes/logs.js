@@ -10,74 +10,76 @@ function dadosDoLog(body) {
   return {
     nota: nota(body.nota),
     texto: texto(body.texto, 5000),
-    spoiler: body.spoiler ? 1 : 0,
-    jaFeito: body.jaFeito ? 1 : 0,
+    spoiler: Boolean(body.spoiler),
+    jaFeito: Boolean(body.jaFeito),
     data: dataValida(body.data),
   };
 }
 
 // Mantém a "nota atual" da obra em sincronia com o último log que tem nota
-function sincronizarNota(usuarioId, obraId, valor) {
+async function sincronizarNota(usuarioId, obraId, valor) {
   if (valor > 0) {
-    db.prepare(
-      `INSERT INTO notas (usuario_id, obra_id, nota) VALUES (?, ?, ?)
-       ON CONFLICT (usuario_id, obra_id) DO UPDATE SET nota = excluded.nota`
-    ).run(usuarioId, obraId, valor);
+    await db.query(
+      `INSERT INTO notas (usuario_id, obra_id, nota) VALUES ($1, $2, $3)
+       ON CONFLICT (usuario_id, obra_id) DO UPDATE SET nota = EXCLUDED.nota`,
+      [usuarioId, obraId, valor]
+    );
   }
 }
 
-function logDoUsuario(id, usuarioId) {
-  const log = db.prepare("SELECT * FROM logs WHERE id = ?").get(id);
+async function logDoUsuario(id, usuarioId) {
+  const log = await db.um("SELECT * FROM logs WHERE id = $1", [id]);
   if (!log) throw new ErroHttp(404, "Log não encontrado.");
   if (log.usuario_id !== usuarioId) throw new ErroHttp(403, "Esse log não é seu.");
   return log;
 }
 
 // GET /api/logs/feed?limite=   (atividade de toda a comunidade)
-router.get("/feed", (req, res) => {
+router.get("/feed", async (req, res) => {
   const { limite, offset } = paginacao(req.query, 20, 50);
-  const linhas = db
-    .prepare(`${SELECT_LOG} ORDER BY l.data DESC, l.id DESC LIMIT ? OFFSET ?`)
-    .all(limite, offset);
+  const linhas = await db.todos(
+    `${SELECT_LOG} ORDER BY l.data DESC, l.id DESC LIMIT $1 OFFSET $2`,
+    [limite, offset]
+  );
   res.json(linhas.map(logJson));
 });
 
 // POST /api/logs  { obraId, nota, texto, spoiler, jaFeito, data }
-router.post("/", exigirLogin, (req, res) => {
+router.post("/", exigirLogin, async (req, res) => {
   const obraId = idParam(req.body.obraId, "Obra");
-  if (!db.prepare("SELECT 1 FROM obras WHERE id = ?").get(obraId)) {
+  if (!(await db.um("SELECT 1 FROM obras WHERE id = $1", [obraId]))) {
     throw new ErroHttp(404, "Obra não encontrada.");
   }
   const d = dadosDoLog(req.body);
 
-  const { lastInsertRowid } = db
-    .prepare(
-      `INSERT INTO logs (usuario_id, obra_id, nota, texto, spoiler, ja_feito, data)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(req.usuario.id, obraId, d.nota, d.texto, d.spoiler, d.jaFeito, d.data);
+  const { id } = await db.um(
+    `INSERT INTO logs (usuario_id, obra_id, nota, texto, spoiler, ja_feito, data)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [req.usuario.id, obraId, d.nota, d.texto, d.spoiler, d.jaFeito, d.data]
+  );
 
-  sincronizarNota(req.usuario.id, obraId, d.nota);
-  res.status(201).json(buscarLog(lastInsertRowid));
+  await sincronizarNota(req.usuario.id, obraId, d.nota);
+  res.status(201).json(await buscarLog(id));
 });
 
 // PUT /api/logs/:id  { nota, texto, spoiler, jaFeito, data }
-router.put("/:id", exigirLogin, (req, res) => {
-  const log = logDoUsuario(idParam(req.params.id), req.usuario.id);
+router.put("/:id", exigirLogin, async (req, res) => {
+  const log = await logDoUsuario(idParam(req.params.id), req.usuario.id);
   const d = dadosDoLog({ data: log.data, ...req.body });
 
-  db.prepare(
-    "UPDATE logs SET nota = ?, texto = ?, spoiler = ?, ja_feito = ?, data = ? WHERE id = ?"
-  ).run(d.nota, d.texto, d.spoiler, d.jaFeito, d.data, log.id);
+  await db.query(
+    "UPDATE logs SET nota = $1, texto = $2, spoiler = $3, ja_feito = $4, data = $5 WHERE id = $6",
+    [d.nota, d.texto, d.spoiler, d.jaFeito, d.data, log.id]
+  );
 
-  sincronizarNota(req.usuario.id, log.obra_id, d.nota);
-  res.json(buscarLog(log.id));
+  await sincronizarNota(req.usuario.id, log.obra_id, d.nota);
+  res.json(await buscarLog(log.id));
 });
 
 // DELETE /api/logs/:id
-router.delete("/:id", exigirLogin, (req, res) => {
-  const log = logDoUsuario(idParam(req.params.id), req.usuario.id);
-  db.prepare("DELETE FROM logs WHERE id = ?").run(log.id);
+router.delete("/:id", exigirLogin, async (req, res) => {
+  const log = await logDoUsuario(idParam(req.params.id), req.usuario.id);
+  await db.query("DELETE FROM logs WHERE id = $1", [log.id]);
   res.status(204).end();
 });
 

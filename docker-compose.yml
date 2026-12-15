@@ -28,6 +28,22 @@ services:
       - ./services/catalogo:/app
       - /app/node_modules
 
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-estante}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-estante}
+      POSTGRES_DB: ${POSTGRES_DB:-estante}
+    ports:
+      - "5432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-estante} -d ${POSTGRES_DB:-estante}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   server:
     build:
       context: ./server
@@ -35,10 +51,16 @@ services:
     ports:
       - "3001:3001"
     env_file:
-      - ./server/.env
+      - path: ./server/.env
+        required: false
+    environment:
+      - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/${POSTGRES_DB:-estante}
     volumes:
       - ./server:/app
       - /app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
 
   client:
     build:
@@ -53,3 +75,6 @@ services:
       - /app/node_modules
     depends_on:
       - gateway
+
+volumes:
+  dbdata:

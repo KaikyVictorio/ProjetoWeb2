@@ -1,8 +1,9 @@
 import { db } from "./db.js";
 
-const json = (texto, padrao) => {
+const json = (valor, padrao) => {
+  if (Array.isArray(valor) || (valor && typeof valor === "object")) return valor;
   try {
-    return JSON.parse(texto);
+    return JSON.parse(valor);
   } catch {
     return padrao;
   }
@@ -56,7 +57,7 @@ export const SELECT_LOG = `
 export const logJson = (r) => ({
   id: r.id,
   tipo: r.texto ? "review" : "terminou",
-  data: r.data,
+  data: r.data instanceof Date ? r.data.toISOString().slice(0, 10) : r.data,
   usuario: r.u_usuario,
   usuarioId: r.usuario_id,
   foto: r.u_foto || "",
@@ -73,7 +74,7 @@ export const logJson = (r) => ({
   jaFeito: Boolean(r.ja_feito),
 });
 
-export function buscarLog(id) {
-  const linha = db.prepare(`${SELECT_LOG} WHERE l.id = ?`).get(id);
+export async function buscarLog(id, executor = db) {
+  const linha = await executor.um(`${SELECT_LOG} WHERE l.id = $1`, [id]);
   return linha ? logJson(linha) : null;
 }
