@@ -3,6 +3,7 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import RequireAuth from "./components/RequireAuth";
 import Home from "./pages/Home";
+import HomePage from './features/home/HomePage';
 import Sobre from "./pages/Sobre";
 import Login from "./pages/Login";
 import Cadastro from "./pages/Cadastro";
@@ -50,7 +51,7 @@ export default function App() {
       {!telaDeAutenticacao && <Navbar />}
       <main className="flex-1">
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/sobre" element={<Sobre />} />
 
           <Route path={ROTAS.login} element={<Login />} />

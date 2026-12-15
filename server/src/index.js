@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import "./db.js";
+import { inicializarBanco } from "./db.js";
 import { popularSeVazio } from "./seed.js";
 import authRouter from "./routes/auth.js";
 import usuariosRouter from "./routes/usuarios.js";
@@ -35,7 +35,8 @@ app.use((erro, _req, res, _next) => {
   res.status(500).json({ mensagem: "Erro interno do servidor." });
 });
 
-if (process.env.SEED !== "false") popularSeVazio();
+await inicializarBanco();
+if (process.env.SEED !== "false") await popularSeVazio();
 
 const PORT = process.env.PORT || 3001;
 if (process.env.NODE_ENV !== "test") {

@@ -6,19 +6,20 @@ import { ErroHttp, idParam, paginacao, texto } from "../util.js";
 
 const router = Router();
 
-function obrasDaLista(listaId) {
-  return db
-    .prepare(
-      `SELECT o.* FROM lista_obras lo JOIN obras o ON o.id = lo.obra_id
-       WHERE lo.lista_id = ? ORDER BY lo.posicao`
-    )
-    .all(listaId)
-    .map(obraResumo);
+async function obrasDaLista(listaId, executor = db) {
+  const linhas = await executor.todos(
+    `SELECT o.* FROM lista_obras lo JOIN obras o ON o.id = lo.obra_id
+     WHERE lo.lista_id = $1 ORDER BY lo.posicao`,
+    [listaId]
+  );
+  return linhas.map(obraResumo);
 }
 
-function listaJson(l, { completa = false } = {}) {
-  const autor = db.prepare("SELECT * FROM usuarios WHERE id = ?").get(l.usuario_id);
-  const obras = obrasDaLista(l.id);
+async function listaJson(l, { completa = false, executor = db } = {}) {
+  const [autor, obras] = await Promise.all([
+    executor.um("SELECT * FROM usuarios WHERE id = $1", [l.usuario_id]),
+    obrasDaLista(l.id, executor),
+  ]);
   return {
     id: l.id,
     titulo: l.titulo,
@@ -31,7 +32,7 @@ function listaJson(l, { completa = false } = {}) {
   };
 }
 
-function dadosDaLista(body) {
+async function dadosDaLista(body) {
   const titulo = texto(body.titulo, 80);
   if (!titulo) throw new ErroHttp(400, "Informe o nome da lista.");
 
@@ -39,10 +40,7 @@ function dadosDaLista(body) {
   const unicos = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
   const existentes = unicos.length
     ? new Set(
-        db
-          .prepare(`SELECT id FROM obras WHERE id IN (${unicos.map(() => "?").join(",")})`)
-          .all(...unicos)
-          .map((o) => o.id)
+        (await db.todos("SELECT id FROM obras WHERE id = ANY($1::int[])", [unicos])).map((o) => o.id)
       )
     : new Set();
 
@@ -53,14 +51,18 @@ function dadosDaLista(body) {
   };
 }
 
-function gravarObras(listaId, obraIds) {
-  db.prepare("DELETE FROM lista_obras WHERE lista_id = ?").run(listaId);
-  const inserir = db.prepare("INSERT INTO lista_obras (lista_id, obra_id, posicao) VALUES (?, ?, ?)");
-  obraIds.forEach((obraId, i) => inserir.run(listaId, obraId, i));
+async function gravarObras(listaId, obraIds, executor = db) {
+  await executor.query("DELETE FROM lista_obras WHERE lista_id = $1", [listaId]);
+  for (const [i, obraId] of obraIds.entries()) {
+    await executor.query(
+      "INSERT INTO lista_obras (lista_id, obra_id, posicao) VALUES ($1, $2, $3)",
+      [listaId, obraId, i]
+    );
+  }
 }
 
-function listaOuErro(id) {
-  const lista = db.prepare("SELECT * FROM listas WHERE id = ?").get(id);
+async function listaOuErro(id, executor = db) {
+  const lista = await executor.um("SELECT * FROM listas WHERE id = $1", [id]);
   if (!lista) throw new ErroHttp(404, "Lista não encontrada.");
   return lista;
 }
@@ -70,55 +72,62 @@ function exigirDona(lista, usuario) {
 }
 
 // GET /api/listas?usuario=&limite=&offset=
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   const { limite, offset } = paginacao(req.query, 12, 100);
   const params = [];
   let where = "";
   if (req.query.usuario) {
-    where = "WHERE usuario_id = ?";
     params.push(idParam(req.query.usuario, "Usuário"));
+    where = `WHERE usuario_id = $${params.length}`;
   }
-  const linhas = db
-    .prepare(`SELECT * FROM listas ${where} ORDER BY criado_em DESC, id DESC LIMIT ? OFFSET ?`)
-    .all(...params, limite, offset);
-  res.json(linhas.map((l) => listaJson(l)));
+  const linhas = await db.todos(
+    `SELECT * FROM listas ${where} ORDER BY criado_em DESC, id DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, limite, offset]
+  );
+  res.json(await Promise.all(linhas.map((l) => listaJson(l))));
 });
 
 // GET /api/listas/:id
-router.get("/:id", (req, res) => {
-  res.json(listaJson(listaOuErro(idParam(req.params.id)), { completa: true }));
+router.get("/:id", async (req, res) => {
+  const lista = await listaOuErro(idParam(req.params.id));
+  res.json(await listaJson(lista, { completa: true }));
 });
 
 // POST /api/listas  { titulo, descricao, obraIds }
-router.post("/", exigirLogin, (req, res) => {
-  const d = dadosDaLista(req.body);
-  const id = transacao(() => {
-    const { lastInsertRowid } = db
-      .prepare("INSERT INTO listas (usuario_id, titulo, descricao) VALUES (?, ?, ?)")
-      .run(req.usuario.id, d.titulo, d.descricao);
-    gravarObras(lastInsertRowid, d.obraIds);
-    return lastInsertRowid;
+router.post("/", exigirLogin, async (req, res) => {
+  const d = await dadosDaLista(req.body);
+  const id = await transacao(async (tx) => {
+    const { id: novaId } = await tx.um(
+      "INSERT INTO listas (usuario_id, titulo, descricao) VALUES ($1, $2, $3) RETURNING id",
+      [req.usuario.id, d.titulo, d.descricao]
+    );
+    await gravarObras(novaId, d.obraIds, tx);
+    return novaId;
   });
-  res.status(201).json(listaJson(listaOuErro(id), { completa: true }));
+  res.status(201).json(await listaJson(await listaOuErro(id), { completa: true }));
 });
 
 // PUT /api/listas/:id
-router.put("/:id", exigirLogin, (req, res) => {
-  const lista = listaOuErro(idParam(req.params.id));
+router.put("/:id", exigirLogin, async (req, res) => {
+  const lista = await listaOuErro(idParam(req.params.id));
   exigirDona(lista, req.usuario);
-  const d = dadosDaLista(req.body);
-  transacao(() => {
-    db.prepare("UPDATE listas SET titulo = ?, descricao = ? WHERE id = ?").run(d.titulo, d.descricao, lista.id);
-    gravarObras(lista.id, d.obraIds);
+  const d = await dadosDaLista(req.body);
+  await transacao(async (tx) => {
+    await tx.query("UPDATE listas SET titulo = $1, descricao = $2 WHERE id = $3", [
+      d.titulo,
+      d.descricao,
+      lista.id,
+    ]);
+    await gravarObras(lista.id, d.obraIds, tx);
   });
-  res.json(listaJson(listaOuErro(lista.id), { completa: true }));
+  res.json(await listaJson(await listaOuErro(lista.id), { completa: true }));
 });
 
 // DELETE /api/listas/:id
-router.delete("/:id", exigirLogin, (req, res) => {
-  const lista = listaOuErro(idParam(req.params.id));
+router.delete("/:id", exigirLogin, async (req, res) => {
+  const lista = await listaOuErro(idParam(req.params.id));
   exigirDona(lista, req.usuario);
-  db.prepare("DELETE FROM listas WHERE id = ?").run(lista.id);
+  await db.query("DELETE FROM listas WHERE id = $1", [lista.id]);
   res.status(204).end();
 });
 

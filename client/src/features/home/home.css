@@ -1,0 +1,48 @@
+/* Estilos exclusivos da Home. Tudo com prefixo hm-/home- para não vazar para o resto do site. */
+
+.home-root {
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #17171a;
+}
+
+.hm-serif { font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif; }
+.hm-mono  { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.hm-hand  { font-family: 'Caveat', 'Comic Sans MS', cursive; }
+
+/* carrossel sem barra de rolagem */
+.hm-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+.hm-scroll::-webkit-scrollbar { display: none; }
+
+/* limitador de linhas (funciona em qualquer versão do Tailwind) */
+.hm-clamp-2, .hm-clamp-3, .hm-clamp-4 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hm-clamp-2 { -webkit-line-clamp: 2; }
+.hm-clamp-3 { -webkit-line-clamp: 3; }
+.hm-clamp-4 { -webkit-line-clamp: 4; }
+
+/* capas em leque do destaque principal */
+.hm-fan {
+  transform: rotate(var(--r, 0deg));
+  transition: transform 0.25s ease;
+}
+.hm-fan:hover {
+  transform: rotate(var(--r, 0deg)) translateY(-10px) scale(1.03);
+  z-index: 10 !important;
+}
+
+/* poster que "levanta" ao passar o mouse no card */
+.hm-poster {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.hm-card:hover .hm-poster {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 22px -12px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-fan, .hm-poster { transition: none; }
+  .hm-fan:hover, .hm-card:hover .hm-poster { transform: rotate(var(--r, 0deg)); }
+}

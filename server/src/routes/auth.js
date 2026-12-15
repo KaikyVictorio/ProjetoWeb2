@@ -10,7 +10,7 @@ const PADRAO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PADRAO_USUARIO = /^[a-z0-9._]{3,30}$/;
 
 // POST /api/auth/cadastro  { nome_usuario, email, senha }
-router.post("/cadastro", (req, res) => {
+router.post("/cadastro", async (req, res) => {
   const nomeUsuario = texto(req.body.nome_usuario, 30).toLowerCase();
   const email = texto(req.body.email, 120).toLowerCase();
   const senha = typeof req.body.senha === "string" ? req.body.senha : "";
@@ -21,27 +21,26 @@ router.post("/cadastro", (req, res) => {
   if (!PADRAO_EMAIL.test(email)) throw new ErroHttp(400, "E-mail inválido.");
   if (senha.length < 6) throw new ErroHttp(400, "A senha precisa ter pelo menos 6 caracteres.");
 
-  if (db.prepare("SELECT 1 FROM usuarios WHERE usuario = ?").get(nomeUsuario)) {
+  if (await db.um("SELECT 1 FROM usuarios WHERE LOWER(usuario) = LOWER($1)", [nomeUsuario])) {
     throw new ErroHttp(409, "Esse nome de usuário já está em uso.");
   }
-  if (db.prepare("SELECT 1 FROM usuarios WHERE email = ?").get(email)) {
+  if (await db.um("SELECT 1 FROM usuarios WHERE LOWER(email) = LOWER($1)", [email])) {
     throw new ErroHttp(409, "Já existe uma conta com esse e-mail.");
   }
 
-  const { lastInsertRowid } = db
-    .prepare("INSERT INTO usuarios (nome, usuario, email, senha_hash) VALUES (?, ?, ?, ?)")
-    .run(nomeUsuario, nomeUsuario, email, gerarHash(senha));
-
-  const usuario = db.prepare("SELECT * FROM usuarios WHERE id = ?").get(lastInsertRowid);
+  const usuario = await db.um(
+    "INSERT INTO usuarios (nome, usuario, email, senha_hash) VALUES ($1, $2, $3, $4) RETURNING *",
+    [nomeUsuario, nomeUsuario, email, gerarHash(senha)]
+  );
   res.status(201).json({ usuario: usuarioCompleto(usuario), token: gerarToken(usuario.id) });
 });
 
 // POST /api/auth/login  { email, senha }
-router.post("/login", (req, res) => {
+router.post("/login", async (req, res) => {
   const email = texto(req.body.email, 120).toLowerCase();
   const senha = typeof req.body.senha === "string" ? req.body.senha : "";
 
-  const usuario = db.prepare("SELECT * FROM usuarios WHERE email = ?").get(email);
+  const usuario = await db.um("SELECT * FROM usuarios WHERE LOWER(email) = LOWER($1)", [email]);
   if (!usuario || !conferirSenha(senha, usuario.senha_hash)) {
     throw new ErroHttp(401, "E-mail ou senha incorretos.");
   }
@@ -49,8 +48,8 @@ router.post("/login", (req, res) => {
 });
 
 // GET /api/auth/me
-router.get("/me", exigirLogin, (req, res) => {
-  const usuario = db.prepare("SELECT * FROM usuarios WHERE id = ?").get(req.usuario.id);
+router.get("/me", exigirLogin, async (req, res) => {
+  const usuario = await db.um("SELECT * FROM usuarios WHERE id = $1", [req.usuario.id]);
   res.json({ usuario: usuarioCompleto(usuario) });
 });
 
