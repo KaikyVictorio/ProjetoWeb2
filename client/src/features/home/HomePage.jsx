@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import './home.css';
 import useHome from './useHome';
 import { setWishlist } from './api/homeService';
@@ -27,23 +27,37 @@ function useFontesDaHome() {
 export default function HomePage() {
   useFontesDaHome();
   const { data, loading, error, reload } = useHome();
-  const [wishlist, setWishlistLocal] = useState(() => new Set());
+  const [overrides, setOverrides] = useState(() => new Map());
 
-  useEffect(() => {
-    if (!data) return;
+  const wishlistInicial = useMemo(() => {
+    if (!data) return new Set();
     const todas = [...data.emAlta, ...data.destaques.livros, ...data.destaques.series, ...data.destaques.jogos];
-    setWishlistLocal(new Set(todas.filter((o) => o.naWishlist).map(chaveObra)));
+    return new Set(todas.filter((o) => o.naWishlist).map(chaveObra));
   }, [data]);
+
+  const wishlist = useMemo(() => {
+    if (overrides.size === 0) return wishlistInicial;
+    const merged = new Set(wishlistInicial);
+    for (const [k, v] of overrides) {
+      if (v) merged.add(k);
+      else merged.delete(k);
+    }
+    return merged;
+  }, [wishlistInicial, overrides]);
+
+  const recarregar = useCallback(() => {
+    setOverrides(new Map());
+    reload();
+  }, [reload]);
 
   const alternarWishlist = useCallback(
     async (obra) => {
       const chave = chaveObra(obra);
       const ativar = !wishlist.has(chave);
       const aplicar = (ligado) =>
-        setWishlistLocal((prev) => {
-          const novo = new Set(prev);
-          if (ligado) novo.add(chave);
-          else novo.delete(chave);
+        setOverrides((prev) => {
+          const novo = new Map(prev);
+          novo.set(chave, ligado);
           return novo;
         });
 
@@ -75,7 +89,7 @@ export default function HomePage() {
             <p className="mt-2 text-sm text-neutral-600">Verifique sua conexão e tente de novo.</p>
             <button
               type="button"
-              onClick={reload}
+              onClick={recarregar}
               className="mt-5 rounded-lg border border-[#17171a] bg-[#F8C93E] px-4 py-2 text-sm font-semibold shadow-[0_2px_0_#17171a]"
             >
               Tentar novamente
