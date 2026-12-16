@@ -8,7 +8,6 @@ export default function useHome() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setEstado((s) => ({ ...s, loading: true, error: null }));
 
     getHome({ signal: ctrl.signal })
       .then((data) => setEstado({ data, loading: false, error: null }))
@@ -20,6 +19,9 @@ export default function useHome() {
     return () => ctrl.abort();
   }, [tentativa]);
 
-  const reload = useCallback(() => setTentativa((t) => t + 1), []);
+  const reload = useCallback(() => {
+    setEstado((s) => ({ ...s, loading: true, error: null }));
+    setTentativa((t) => t + 1);
+  }, []);
   return { ...estado, reload };
 }

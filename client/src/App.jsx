@@ -2,7 +2,6 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import RequireAuth from "./components/RequireAuth";
-import Home from "./pages/Home";
 import HomePage from './features/home/HomePage';
 import Sobre from "./pages/Sobre";
 import Login from "./pages/Login";
