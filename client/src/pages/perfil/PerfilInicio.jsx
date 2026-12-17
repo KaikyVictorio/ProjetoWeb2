@@ -1,4 +1,10 @@
 import { useOutletContext } from "react-router-dom";
+import {
+  Orbit,
+  ChartNoAxesColumnIncreasing,
+  History,
+} from "lucide-react";
+
 import Card from "../../components/Card";
 import RotacaoAtual from "../../components/RotacaoAtual";
 import Estatisticas from "../../components/Estatisticas";
@@ -11,6 +17,7 @@ import { useApi } from "../../hooks/useApi";
 export default function PerfilInicio() {
   const { usuarioId, base, ehMeu } = useOutletContext();
   const { versao } = useLogs();
+
   const { dados, carregando, erro, recarregar } = useApi(
     () => api.get(`/usuarios/${usuarioId}/resumo`),
     [usuarioId, versao]
@@ -21,7 +28,14 @@ export default function PerfilInicio() {
 
   return (
     <>
-      <Card titulo="Rotação atual">
+      <Card
+        titulo={
+          <span className="flex items-center gap-2">
+            <Orbit size={19} strokeWidth={1.8} />
+            Rotação atual
+          </span>
+        }
+      >
         <RotacaoAtual
           rotacao={dados.rotacao}
           fila={dados.fila}
@@ -32,13 +46,29 @@ export default function PerfilInicio() {
       </Card>
 
       <div className="grid items-start gap-5 md:grid-cols-[2fr_1fr]">
-        <Card titulo="Atividade recente">
+
+        <Card
+          titulo={
+            <span className="flex items-center gap-2">
+              <History size={19} strokeWidth={1.8} />
+              Atividade recente
+            </span>
+          }
+        >
           <AtividadeRecente itens={dados.atividade} />
         </Card>
 
-        <Card titulo="Estatísticas">
+        <Card
+          titulo={
+            <span className="flex items-center gap-2">
+              <ChartNoAxesColumnIncreasing size={19} strokeWidth={1.8} />
+              Estatísticas
+            </span>
+          }
+        >
           <Estatisticas estatisticas={dados.estatisticas} />
         </Card>
+
       </div>
     </>
   );

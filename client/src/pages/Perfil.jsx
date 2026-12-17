@@ -138,7 +138,7 @@ return (
             {ehMeu ? (
               <Link
                 to="/perfil/editar"
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gray-800 px-5 py-2 font-menu text-sm font-semibold tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-gray-700 hover:shadow-md active:scale-[0.98]"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gray-700 px-5 py-2 font-menu text-sm font-semibold tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-gray-700 hover:shadow-md active:scale-[0.98]"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
