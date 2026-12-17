@@ -9,6 +9,7 @@ import logsRouter from "./routes/logs.js";
 import listasRouter from "./routes/listas.js";
 import meRouter from "./routes/me.js";
 import internoRouter from "./routes/interno.js";
+import { DIR_UPLOADS } from "./routes/usuarios.js";
 
 export const app = express();
 
@@ -24,6 +25,8 @@ app.use("/api/logs", logsRouter);
 app.use("/api/listas", listasRouter);
 app.use("/api/me", meRouter);
 app.use("/api/interno", internoRouter);
+
+app.use("/api/uploads", express.static(DIR_UPLOADS, { maxAge: "7d" }));
 
 app.use("/api", (_req, res) => res.status(404).json({ mensagem: "Rota não encontrada." }));
 

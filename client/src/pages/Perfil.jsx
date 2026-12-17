@@ -49,22 +49,58 @@ function PerfilLayout({ usuarioId, base, ehMeu }) {
     }
   }
 
-  return (
-    <div className="bg-cover bg-center bg-fixed bg-repeat bg-size-[170px]" style={{ backgroundImage: fundo }}>
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-13 md:flex-row md:items-start">
-        <aside className="w-full md:sticky md:top-4 md:w-65 md:shrink-0 space-y-6">
-          <Card className="rounded-xl outline outline-1 outline-offset-1 outline-slate-500 shadow-[5px_2px_0_0_#424242]">
-            <div className="mx-auto h-45 w-45 overflow-hidden rounded-full border border-slate-400 outline outline-1 outline-offset-4 outline-slate-200 bg-slate-700">
-              <Avatar src={usuario.foto} nome={usuario.nome} className="h-full w-full" />
+  
+return (
+  <div
+    className="bg-cover bg-center bg-fixed bg-repeat bg-size-[170px]"
+    style={{ backgroundImage: fundo }}
+  >
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-13 md:flex-row md:items-start">
+
+      <aside className="w-full md:sticky md:top-4 md:w-67 md:shrink-0 space-y-6">
+
+        <Card className="overflow-hidden rounded-xl outline outline-1 outline-offset-5 outline-slate-300 !p-0">
+
+          <div className="relative -mx-2 -mt-2 mb-10">
+
+              <div
+              className="h-28 w-full bg-cover bg-center bg-gradient-to-br from-slate-400 via-slate-300 to-slate-200"
+              style={{
+                backgroundImage: usuario.capa
+                  ? `url(${usuario.capa})`
+                  : undefined
+              }}
+            />
+
+            <div className="absolute -bottom-8 left-1 h-26 w-26
+             overflow-hidden rounded-full border-4 border-white bg-slate-700 shadow-md">
+              <Avatar
+                src={usuario.foto}
+                nome={usuario.nome}
+                className="h-full w-full"
+              />
             </div>
 
-            <h1 className="mb-0! mt-2! text-[27px]! font-bold font-menu! leading-[1]!">{usuario.nome}</h1>
-            <h3 className="mb-3 font-menu! text-[17px] text-neutral-700">@{usuario.usuario}</h3>
-            
-            {usuario.bio && <p className="font-menu text-left text-sm text-black">{usuario.bio}</p>}
+          </div>
+
+          <div className="px-2 pb-3">
+
+            <h1 className="mb-0! mt-2! text-[26px]! font-bold font-menu! leading-[1] text-left">
+              {usuario.nome}
+            </h1>
+
+            <h3 className="mb-3 font-menu! text-[17px] text-neutral-700 text-left">
+              @{usuario.usuario}
+            </h3>
+
+            {usuario.bio && (
+              <p className="font-menu text-left text-[17px] text-black">
+                {usuario.bio}
+              </p>
+            )}
 
             {usuario.infos.length > 0 && (
-              <dl className="mt-3 font-mono text-sm">
+              <dl className="mt-2 font-menu text-sm">
                 {usuario.infos.map((info) => (
                   <div
                     key={info.rotulo}
@@ -77,43 +113,123 @@ function PerfilLayout({ usuarioId, base, ehMeu }) {
               </dl>
             )}
 
-            <div className="mt-4 flex gap-4 text-[17px]">
-              <div className="mx-auto flex items-center justify-center gap-5 rounded-xl bg-gray-100 border-t border-b border-slate-300 px-7 py-2 my-0 max-w-max font-menu">
-                <span className="text-sm"><strong className="text-lg">{usuario.seguidores}</strong> seguidores</span>
-                <span className="text-sm"><strong className="text-lg">{usuario.seguindo}</strong> seguindo</span>
+            <div className="mt-5 grid grid-cols-2 gap-3 font-menu">
+
+              <div className="flex h-15 w-25 flex-col items-center justify-center rounded-xl border border-slate-100 bg-white-100">
+                <strong className="text-xl leading-tight">
+                  {usuario.seguidores}
+                </strong>
+                <span className="mt-1 text-xs text-neutral-600">
+                  Seguidores
+                </span>
               </div>
+
+              <div className="flex h-15 w-25 flex-col items-center justify-center rounded-xl border border-slate-100 bg-white-100">
+                <strong className="text-xl leading-tight">
+                  {usuario.seguindo}
+                </strong>
+                <span className="mt-1 text-xs text-neutral-700">
+                  Seguindo
+                </span>
+              </div>
+
             </div>
 
             {ehMeu ? (
               <Link
                 to="/perfil/editar"
-                className="mt-4 inline-block rounded-lg bg-gray-700 px-13 py-2 font-semibold hover:bg-gray-700 tracking-wide text-white text-sm"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gray-700 px-5 py-2 font-menu text-sm font-semibold tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-gray-700 hover:shadow-md active:scale-[0.98]"
               >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                </svg>
                 Editar perfil
               </Link>
             ) : (
               <button
                 type="button"
                 onClick={alternarSeguir}
-                className={`mt-4 rounded-lg px-13 py-2 text-sm font-semibold tracking-wide ${
-                  usuario.euSigo ? "border border-black bg-white text-black hover:bg-neutral-100" : "bg-gray-700 text-white hover:bg-gray-700"
+                className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 font-menu text-base font-semibold tracking-wide shadow-sm transition-all duration-200 active:scale-[0.98] ${
+                  usuario.euSigo
+                    ? "border border-slate-400 bg-white text-gray-800 hover:bg-neutral-100"
+                    : "bg-gray-800 text-white hover:bg-gray-700 hover:shadow-md"
                 }`}
               >
-                {usuario.euSigo ? "Seguindo" : "Seguir"}
+                {usuario.euSigo ? (
+                  <>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                    Seguindo
+                  </>
+                ) : (
+                  <>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="19"
+                      height="19"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="10" cy="7" r="4" />
+                      <line x1="19" y1="8" x2="19" y2="14" />
+                      <line x1="22" y1="11" x2="16" y2="11" />
+                    </svg>
+                    Seguir
+                  </>
+                )}
               </button>
             )}
-            {erroSeguir && <p role="alert" className="mt-2 text-sm text-red-700">{erroSeguir}</p>}
-          </Card>
-        </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <MenuBotoes base={base} onNovoLog={ehMeu ? () => abrirModal() : undefined} />
-          <Outlet context={{ usuarioId: usuario.id, usuario, base, ehMeu }} />
-        </div>
+            {erroSeguir && (
+              <p role="alert" className="mt-2 text-sm text-red-700">
+                {erroSeguir}
+              </p>
+            )}
+
+          </div>
+        </Card>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-5">
+        <MenuBotoes
+          base={base}
+          onNovoLog={ehMeu ? () => abrirModal() : undefined}
+        />
+        <Outlet context={{ usuarioId: usuario.id, usuario, base, ehMeu }} />
       </div>
+
     </div>
-  );
+  </div>
+);
 }
+
 
 export function PerfilMeu() {
   const { usuario } = useAuth();
