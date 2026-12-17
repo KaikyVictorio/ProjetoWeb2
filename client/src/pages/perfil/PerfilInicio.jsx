@@ -1,3 +1,4 @@
+
 import { useOutletContext } from "react-router-dom";
 import {
   Orbit,
@@ -44,6 +45,25 @@ export default function PerfilInicio() {
           onMudou={recarregar}
         />
       </Card>
+
+      <div className="relative w-full rounded-2xl border border-slate-400 bg-[radial-gradient(ellipse_at_center,#f0f0f0_35%,#fff_100%)] px-4 py-2 shadow-sm text-left
+      before:content-['']
+      before:absolute
+      before:-top-[8px]
+      before:left-3
+      before:w-3
+      before:h-4
+      before:rotate-47
+      before:border-l
+      before:border-t
+      before:border-slate-400
+      before:bg-slate-100">
+
+        <p className="font-mono text-xs leading-snug text-slate-800">
+          <strong className="font-bold">@username sobre One Piece: </strong>
+          Estou adorando a atmosfera dessa história. Cada episódio!!
+        </p>
+      </div>
 
       <div className="grid items-start gap-5 md:grid-cols-[2fr_1fr]">
 

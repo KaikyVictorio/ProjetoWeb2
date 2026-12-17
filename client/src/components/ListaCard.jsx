@@ -2,23 +2,21 @@ import { Link } from "react-router-dom";
 import Avatar from "./Avatar"
 
 const SOBREPOSICAO = 30;
+const MAX_CAPAS = 4;
 
 export default function ListaCard({ lista }) {
-  const obras = lista.obras.slice(0, 5);
-  const larguraCapa = `calc((100% + ${SOBREPOSICAO * 4}px) / 5)`;
+  const obras = lista.obras.slice(0, MAX_CAPAS);
+const larguraCapa = `calc((100% + ${SOBREPOSICAO * (MAX_CAPAS - 1)}px) / ${MAX_CAPAS})`;
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-[18px] border-[1px] border-neutral-300 bg-white text-left shadow-[1px_1px_0_#555] ">
-      <div className="flex items-center gap-1.5 border-b-[1px] border-neutral-200 bg-[#f1f2f6] px-4 py-2.5" aria-hidden="true">
-        <span className="h-[9px] w-[9px] rounded-full border-[1.5px] border-neutral-900 bg-[#FFC800]" />
-        <span className="h-[9px] w-[9px] rounded-full border-[1.5px] border-neutral-900 bg-[#7a7fe0]" />
-        <span className="h-[9px] w-[9px] rounded-full border-[1.5px] border-neutral-900 bg-[#5ED9C9]" />
+    <article className="group flex flex-col overflow-hidden rounded-[18px] border-[2px] border-neutral-200 bg-white text-left ">
+      <div className="flex items-center gap-1.5 py-0" aria-hidden="true">
       </div>
 
       <Link
         to={`/listas/${lista.id}`}
         aria-label={lista.titulo}
-        className="block  px-[18px] pb-[18px] pt-5"
+        className="block px-2.5 pb-[18px] pt-4"
       >
         <div className="flex">
           {obras.length === 0 ? (
@@ -42,15 +40,17 @@ export default function ListaCard({ lista }) {
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2 px-[18px] pb-[18px] pt-4">
+      <div className="flex flex-1 flex-col gap-2 px-[18px] pb-[18px] pt-4 line-clamp-2 break-words">
         <Link to={`/listas/${lista.id}`}>
           <h3 className="font-menu text-2xl font-extrabold leading-[1.1] tracking-tight">
-            {lista.titulo}
+            <span className="line-clamp-2 break-words">
+              {lista.titulo}
+            </span>
           </h3>
         </Link>
 
         {lista.descricao && (
-          <p className="font-mono text-[17px] leading-relaxed">{lista.descricao}</p>
+          <p className="font-menu text-[18px] leading-relaxed line-clamp-3 break-words">{lista.descricao}</p>
         )}
 
         <div className="mt-auto flex items-center gap-2.5 border-t-[1.5px] border-dashed border-[#c3c9d6] pt-3">
@@ -58,7 +58,7 @@ export default function ListaCard({ lista }) {
             <Avatar src={lista.autor.foto} nome={lista.autor.usuario} className="h-full w-full" />
           </span>
           <div className="min-w-0 leading-tight">
-            <div className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+            <div className="font-mono text-[13px] uppercase tracking-wider text-slate-700">
               criada por
             </div>
             <Link
