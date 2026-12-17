@@ -10,7 +10,7 @@ export default function TagTipo({ tipo, className = "" }) {
 
   return (
     <div
-      className={`flex items-center gap-2 border-1 border-neutral-700 bg-white px-2 py-0 font-mono text-[13px] uppercase text-black ${className}`}
+      className={`flex rounded-xs items-center gap-2 border-1 border-neutral-600 bg-white px-2 py-0 font-mono text-[13px] uppercase text-black ${className}`}
     >
       <span
         className="h-2.5 w-2.5 border border-black"

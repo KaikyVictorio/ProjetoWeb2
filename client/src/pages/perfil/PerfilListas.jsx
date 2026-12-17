@@ -52,7 +52,7 @@ export default function PerfilListas() {
         {ehMeu && (
           <Link
             to="/listas/nova"
-            className="rounded-sm border border-slate-300 bg-gray-700 px-3 py-2 font-mono text-sm font-bold uppercase text-white shadow-[2px_1px_0_0_#554769]"
+            className="rounded-sm border border-slate-500 bg-gray-700 px-3 py-2 font-mono text-sm font-bold uppercase text-white shadow-[2px_1px_0_0_#554769]"
           >
             [+] criar lista
           </Link>
@@ -76,11 +76,11 @@ export default function PerfilListas() {
               </Link>
 
               <div className="min-w-0 flex-1 text-left">
-                <Link to={`/listas/${l.id}`} className="font-mono text-md font-bold hover:underline">
+                <Link to={`/listas/${l.id}`} className="font-menu text-md font-bold hover:underline">
                   {l.titulo}
                 </Link>
 
-                <p className="mt-1 flex items-center gap-2 font-mono text-xs text-neutral-600">
+                <p className="mt-1 flex items-center gap-2 font-mono text-xs text-neutral-700">
                   {l.total} {l.total === 1 ? "item" : "itens"}
                   {ehMeu && (
                     <Link

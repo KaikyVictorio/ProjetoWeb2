@@ -160,7 +160,7 @@ return (
               <button
                 type="button"
                 onClick={alternarSeguir}
-                className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 font-menu text-base font-semibold tracking-wide shadow-sm transition-all duration-200 active:scale-[0.98] ${
+                className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-2 font-menu text-base font-semibold tracking-wide shadow-sm transition-all duration-200 active:scale-[0.98] ${
                   usuario.euSigo
                     ? "border border-slate-400 bg-white text-gray-800 hover:bg-neutral-100"
                     : "bg-gray-800 text-white hover:bg-gray-700 hover:shadow-md"
