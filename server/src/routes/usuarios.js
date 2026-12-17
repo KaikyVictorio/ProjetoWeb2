@@ -5,6 +5,10 @@ import { logJson, obraResumo, SELECT_LOG, usuarioBasico, usuarioCompleto } from 
 import { favoritos, wishlist, wishlistRecentes } from "../colecoes.js";
 import { contagens, removerUsuario } from "../social.js";
 import { ErroHttp, idParam, like, paginacao, texto } from "../util.js";
+import multer from "multer";
+import path from "node:path";
+import fs from "node:fs";
+import crypto from "node:crypto";
 
 const router = Router();
 
@@ -159,5 +163,52 @@ router.get("/:id/acervo", async (req, res) => {
 
 // Favoritos e wishlist (GET /api/usuarios/:id/favoritos e /wishlist) agora são dos serviços
 // services/favoritos e services/wishlist. O gateway encaminha essas rotas para eles.
+
+export const DIR_UPLOADS = path.resolve("uploads");
+fs.mkdirSync(DIR_UPLOADS, { recursive: true });
+
+const EXTENSOES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: DIR_UPLOADS,
+    filename: (_req, file, cb) => cb(null, crypto.randomUUID() + EXTENSOES[file.mimetype]),
+  }),
+  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
+  fileFilter: (_req, file, cb) => cb(null, Boolean(EXTENSOES[file.mimetype])),
+});
+
+function receberFoto(req, res, next) {
+  upload.single("foto")(req, res, (err) => {
+    if (!err) return next();
+    const grande = err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE";
+    next(new ErroHttp(400, grande ? "A imagem deve ter no máximo 2 MB." : "Falha ao enviar a imagem."));
+  });
+}
+
+function apagarArquivo(url) {
+  if (!url?.startsWith("/api/uploads/")) return;
+  fs.unlink(path.join(DIR_UPLOADS, path.basename(url)), () => {});
+}
+
+// POST /api/usuarios/me/foto  
+router.post("/me/foto", exigirLogin, receberFoto, async (req, res) => {
+  if (!req.file) throw new ErroHttp(400, "Envie uma imagem JPG, PNG ou WebP de até 2 MB.");
+
+  const atual = await db.um("SELECT foto FROM usuarios WHERE id = $1", [req.usuario.id]);
+  const url = `/api/uploads/${req.file.filename}`;
+
+  await db.query("UPDATE usuarios SET foto = $1 WHERE id = $2", [url, req.usuario.id]);
+  apagarArquivo(atual?.foto);
+  res.json({ foto: url });
+});
+
+// DELETE /api/usuarios/me/foto
+router.delete("/me/foto", exigirLogin, async (req, res) => {
+  const atual = await db.um("SELECT foto FROM usuarios WHERE id = $1", [req.usuario.id]);
+  await db.query("UPDATE usuarios SET foto = '' WHERE id = $1", [req.usuario.id]);
+  apagarArquivo(atual?.foto);
+  res.status(204).end();
+});
 
 export default router;

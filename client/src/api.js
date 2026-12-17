@@ -26,15 +26,16 @@ export class ErroApi extends Error {
 
 async function pedir(metodo, caminho, corpo) {
   const token = sessao.token();
+  const ehForm = corpo instanceof FormData;
   let resposta;
   try {
     resposta = await fetch(`${BASE}${caminho}`, {
       method: metodo,
       headers: {
-        ...(corpo !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(corpo !== undefined && !ehForm ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
+      body: corpo === undefined ? undefined : ehForm ? corpo : JSON.stringify(corpo),
     });
   } catch {
     throw new ErroApi("Não foi possível conectar ao servidor. Tente de novo.", 0);
