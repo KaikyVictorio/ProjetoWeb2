@@ -46,3 +46,90 @@
   .hm-fan, .hm-poster { transition: none; }
   .hm-fan:hover, .hm-card:hover .hm-poster { transform: rotate(var(--r, 0deg)); }
 }
+
+
+/* =========================================
+   HOME — AJUSTES DE TIPOGRAFIA E REVIEWS
+========================================= */
+
+/* Títulos das seções */
+.home-root .hm-section-title {
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+/* Cards das quatro filas */
+.home-root .hm-card-title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.home-root .hm-card-subtitle {
+  color: #4b4b4b;
+  font-size: 13px;
+}
+
+/* Reviews em formato editorial */
+.home-root .hm-review-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.home-root .hm-review-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 20px 0;
+  border-bottom: 1px solid #e9e9e9;
+}
+
+.home-root .hm-review-cover {
+  width: 112px;
+  flex: 0 0 112px;
+}
+
+.home-root .hm-review-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-root .hm-review-title {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.home-root .hm-review-text {
+  color: #343434;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.home-root .hm-review-user {
+  color: #555;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .home-root .hm-review-item {
+    gap: 13px;
+    padding: 16px 0;
+  }
+
+  .home-root .hm-review-cover {
+    width: 78px;
+    flex-basis: 78px;
+  }
+
+  .home-root .hm-review-title {
+    font-size: 14px;
+  }
+
+  .home-root .hm-review-text {
+    font-size: 13px;
+  }
+}

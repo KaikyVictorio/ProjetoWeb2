@@ -129,7 +129,7 @@ export default function Navbar() {
                 </Link>
                 <Link
                   to="/cadastro"
-                  className="rounded-sm border border-slate-300 bg-gray-700 px-3 py-2 text-white shadow-[2px_1px_0_0_#554769]"
+                  className="rounded-lg border border-slate-600 bg-gray-700 px-3 py-1.5 text-white shadow-[2px_1px_0_0_#554769]"
                 >
                   Criar conta
                 </Link>

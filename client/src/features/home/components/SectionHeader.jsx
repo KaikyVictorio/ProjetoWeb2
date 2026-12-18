@@ -6,7 +6,7 @@ export default function SectionHeader({ icon, titulo, href, linkLabel = 'ver tod
     <header className="mb-4 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2.5">
         <Icon name={icon} size={20} />
-        <h2 id={id} className="hm-mono relative text-[15px] font-bold uppercase tracking-wide">
+        <h2 id={id} className="font-menu relative text-[24px]! font-bold  tracking-wide">
           {titulo}
           <span aria-hidden="true" className="absolute -bottom-1.5 left-0 h-[3px] w-full rounded-full bg-[#F8C93E]" />
         </h2>
