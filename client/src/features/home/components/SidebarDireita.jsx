@@ -1,91 +1,264 @@
-import { Link } from 'react-router-dom';
-import Avatar from './Avatar';
-import CoverArt from './CoverArt';
-import Icon from './Icon';
-import { ROTAS, TIPOS, textoAtividade, tempoRelativo } from '../homeUtils';
+import { Link } from "react-router-dom";
 
-const PAINEL = 'rounded-2xl border border-[#e3e3e3] bg-white';
+import {
+  Zap,
+  ChartNoAxesColumn,
+  ArrowRight,
+  Star,
+  BookOpen,
+  Gamepad2,
+  Tv,
+} from "lucide-react";
 
-function PerfilPrevia({ me }) {
+import Avatar from "../../../components/Avatar";
+import CoverArt from "./CoverArt";
+
+import { tempoRelativo } from "../homeUtils";
+import { useAuth } from "../../../context/AuthContext";
+import { useApi } from "../../../hooks/useApi";
+import { api } from "../../../api";
+
+const PAINEL = "rounded-2xl border border-[#e3e3e3] bg-white";
+
+const ROTAS = {
+  login: "/login",
+  obra: (o) => `/obras/${o.id}`,
+  lista: (l) => `/listas/${l.id}`,
+  perfil: (u, meuId) => (u.id === meuId ? "/perfil" : `/usuarios/${u.id}`),
+};
+
+const TIPOS = {
+  livro: { label: "Livro", icon: BookOpen },
+  serie: { label: "Série", icon: Tv },
+  jogo: { label: "Jogo", icon: Gamepad2 },
+};
+
+const CORES_PADRAO = ["#F8C93E", "#7DB7F0", "#E58B8B", "#9AD3A0"];
+
+function Estrelas({ nota = 0 }) {
   return (
-    <section className={`${PAINEL} p-4`}>
-      <div className="flex items-start gap-3">
-        <div className="relative shrink-0">
-          <Avatar user={me} size={56} />
-          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-400" title="online" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <Link
-            to={ROTAS.perfil()}
-            className="hm-mono block truncate text-[13px] font-bold uppercase tracking-wide hover:underline"
-          >
-            @{me.handle}
-          </Link>
-
-          <div className="relative mt-1.5 rounded-lg border border-[#e6e6e6] bg-[#fafafa] py-2 pl-2.5 pr-7">
-            <p className="hm-mono hm-clamp-3 text-[11px] italic leading-snug text-neutral-500">
-              {me.bio || 'Escreva algo sobre você no seu perfil.'}
-            </p>
-            <Link
-              to={ROTAS.editarPerfil}
-              aria-label="Editar bio"
-              className="absolute bottom-1.5 right-1.5 text-neutral-500 transition hover:text-black"
-            >
-              <Icon name="pencil" size={12} />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <dl className="hm-mono mt-4 grid grid-cols-2 divide-x divide-neutral-200">
-        <div className="pr-3">
-          <dd className="text-base font-bold leading-none">{me.seguidores}</dd>
-          <dt className="mt-1 text-[11px] text-neutral-500">seguidores</dt>
-        </div>
-        <div className="pl-4">
-          <dd className="text-base font-bold leading-none">{me.seguindo}</dd>
-          <dt className="mt-1 text-[11px] text-neutral-500">seguindo</dt>
-        </div>
-      </dl>
-
-      <Link
-        to={ROTAS.editarPerfil}
-        className="hm-mono mt-4 flex items-center justify-between rounded-lg border border-neutral-300 border-t-2 border-t-[#F8C93E] px-3 py-2 text-xs transition hover:bg-neutral-50"
-      >
-        editar perfil <Icon name="arrow-up-right" size={14} />
-      </Link>
-    </section>
+    <div
+      className="flex items-center gap-0.5"
+      aria-label={`Avaliação: ${nota} de 5 estrelas`}
+    >
+      {Array.from({ length: 5 }, (_, i) => (
+        <Star
+          key={i}
+          size={15}
+          strokeWidth={1.8}
+          className={
+            i < Math.round(nota)
+              ? "fill-[#F5C542] text-[#E2AA16]"
+              : "text-neutral-300"
+          }
+        />
+      ))}
+    </div>
   );
 }
 
-function MinhaAtividade({ atividades = [] }) {
+function IconeTipo({ tipo }) {
+  const config = TIPOS[tipo?.toLowerCase()];
+  if (!config) return null;
+  const Icone = config.icon;
+  return (
+    <Icone
+      size={14}
+      strokeWidth={1.8}
+      className="inline-block ml-1.5 text-neutral-500 align-middle"
+      aria-label={config.label}
+    />
+  );
+}
+
+function Capa({ obra }) {
+  const url = obra.capa || obra.capaUrl || obra.imagem;
+  const classe =
+    "h-[76px] w-full rounded-md border border-black/10 object-cover";
+
+  if (!url) return <CoverArt obra={obra} compact className={classe} />;
+
+  return (
+    <img
+      src={url}
+      alt={obra.titulo}
+      loading="lazy"
+      className={classe}
+      onError={(e) => {
+        e.currentTarget.style.visibility = "hidden";
+      }}
+    />
+  );
+}
+
+function DescricaoAtividade({ atividade }) {
+  const { tipo, obra, lista } = atividade;
+
+  switch (tipo) {
+    case "avaliacao":
+      return (
+        <>
+          <p className="font-menu text-[15px] leading-snug text-neutral-600">
+            avaliou{" "}
+            {obra ? (
+              <Link
+                to={ROTAS.obra(obra)}
+                className="font-bold text-black hover:underline"
+              >
+                {obra.titulo}
+              </Link>
+            ) : null}
+          </p>
+          <Estrelas nota={atividade.nota} />
+        </>
+      );
+
+    case "lista":
+      return (
+        <>
+          <p className="font-menu text-[15px] leading-snug text-neutral-600">
+            criou uma lista
+          </p>
+          {lista && (
+            <Link
+              to={ROTAS.lista(lista)}
+              className="font-menu text-[15px] font-bold text-black hover:underline"
+            >
+              {lista.titulo}
+            </Link>
+          )}
+        </>
+      );
+
+    case "finalizou":
+      return (
+        <p className="font-menu text-[15px] leading-snug text-neutral-600">
+          finalizou{" "}
+          {obra && (
+            <Link
+              to={ROTAS.obra(obra)}
+              className="font-bold text-black hover:underline"
+            >
+              {obra.titulo}
+            </Link>
+          )}
+          <IconeTipo tipo={obra?.tipo} />
+        </p>
+      );
+
+    case "rotacao":
+      return (
+        <p className="font-menu text-[15px] leading-snug text-neutral-600">
+          começou a acompanhar{" "}
+          {obra && (
+            <Link
+              to={ROTAS.obra(obra)}
+              className="font-bold text-black hover:underline"
+            >
+              {obra.titulo}
+            </Link>
+          )}
+          <IconeTipo tipo={obra?.tipo} />
+        </p>
+      );
+
+    default:
+      return null;
+  }
+}
+
+function AtividadeAmigo({ atividade, meuId }) {
+  const { usuario, obra } = atividade;
+  if (!usuario) return null;
+
+  const rotaPerfil = ROTAS.perfil(usuario, meuId);
+
+  return (
+    <li className="py-2.5 first:pt-1 last:pb-1">
+      <div className="flex items-center gap-2">
+        <Link
+          to={rotaPerfil}
+          className="mt-1 w-12 shrink-0"
+          aria-label={`Ver perfil de ${usuario.nome}`}
+        >
+          <Avatar
+            user={usuario}
+            src={usuario.foto}
+            alt={usuario.nome}
+            size={48}
+          />
+        </Link>
+
+        {obra && (
+          <Link
+            to={ROTAS.obra(obra)}
+            className="w-[53px] shrink-0"
+            aria-label={`Ver ${obra.titulo}`}
+          >
+            <Capa obra={obra} />
+          </Link>
+        )}
+
+        <div className="min-w-0 flex-1 space-y-1.5 text-left">
+          <p className="font-menu text-[15px] leading-snug text-neutral-800">
+            <Link
+              to={rotaPerfil}
+              className="font-bold text-black hover:underline"
+            >
+              {usuario.nome}
+            </Link>
+          </p>
+
+          <div className="space-y-1.5">
+            <DescricaoAtividade atividade={atividade} />
+          </div>
+
+          <p className="font-menu pt-0.5 text-xs text-neutral-500">
+            {tempoRelativo(atividade.em)}
+          </p>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function AtividadeAmigos({ atividades = [], meuId }) {
+  const limite = 30 * 24 * 60 * 60 * 1000;
+  const agora = Date.now();
+
+  const recentes = atividades
+    .filter((a) => {
+      const data = new Date(a.em).getTime();
+      return (
+        Number.isFinite(data) && agora - data >= 0 && agora - data <= limite
+      );
+    })
+    .sort((a, b) => new Date(b.em).getTime() - new Date(a.em).getTime())
+    .slice(0, 10);
+
   return (
     <section className={PAINEL}>
       <header className="flex items-center gap-2 border-b border-[#ececec] px-4 py-3">
-        <Icon name="zap" size={16} />
-        <h2 className="hm-mono text-[13px] font-bold uppercase tracking-wide">Minha atividade</h2>
+        <Zap size={17} strokeWidth={2} />
+        <h3 className="font-menu text-base font-bold uppercase tracking-wide text-black">
+          Atividade de amigos
+        </h3>
       </header>
 
-      {atividades.length === 0 ? (
-        <p className="hm-mono px-4 py-5 text-xs text-neutral-500">
-          Nada por aqui ainda. Registre um log para começar!
-        </p>
+      {recentes.length === 0 ? (
+        <div className="px-4 py-6 text-left">
+          <p className="font-menu text-sm font-semibold text-neutral-800">
+            Poxa, parece que seus amigos ainda não logaram nada esse mês.
+          </p>
+        </div>
       ) : (
-        <ul className="divide-y divide-[#f0f0f0] px-4">
-          {atividades.map((a) => (
-            <li key={a.id}>
-              <Link to={ROTAS.obra(a.obra)} className="flex items-center gap-3 py-3">
-                <div className="w-10 shrink-0">
-                  <CoverArt obra={a.obra} compact className="rounded-md border border-black/10" />
-                </div>
-                <div className="hm-mono min-w-0">
-                  <p className="text-[11px] leading-snug text-neutral-500">{textoAtividade(a)}</p>
-                  <p className="truncate text-[12px] font-semibold">{a.obra.titulo}</p>
-                  <p className="text-[10px] text-neutral-400">{tempoRelativo(a.em)}</p>
-                </div>
-              </Link>
-            </li>
+        <ul className="divide-y divide-[#f0f0f0] px-4 py-3">
+          {recentes.map((atividade) => (
+            <AtividadeAmigo
+              key={atividade.id}
+              atividade={atividade}
+              meuId={meuId}
+            />
           ))}
         </ul>
       )}
@@ -93,68 +266,122 @@ function MinhaAtividade({ atividades = [] }) {
   );
 }
 
-const TILES = [
-  { chave: 'livros', rotulo: 'livros', tipo: 'livro' },
-  { chave: 'series', rotulo: 'séries', tipo: 'serie' },
-  { chave: 'jogos', rotulo: 'jogos', tipo: 'jogo' },
-];
+function Estatisticas({ estatisticas }) {
+  const dados = (
+    Array.isArray(estatisticas)
+      ? estatisticas
+      : Array.isArray(estatisticas?.categorias)
+        ? estatisticas.categorias
+        : []
+  ).map((e, i) => ({ ...e, cor: e.cor || CORES_PADRAO[i % CORES_PADRAO.length] }));
 
-function Estatisticas({ stats = {} }) {
+  const totalAno = dados.reduce((soma, e) => soma + (Number(e.ano) || 0), 0);
+
   return (
     <section className={PAINEL}>
       <header className="flex items-center gap-2 border-b border-[#ececec] px-4 py-3">
-        <Icon name="chart" size={16} />
-        <h2 className="hm-mono text-[13px] font-bold uppercase tracking-wide">Estatísticas</h2>
+        <ChartNoAxesColumn size={17} strokeWidth={2} />
+        <h3 className="font-menu text-base font-bold uppercase tracking-wide text-black">
+          Estatísticas
+        </h3>
       </header>
 
-      <div className="grid grid-cols-3 gap-2.5 p-4">
-        {TILES.map(({ chave, rotulo, tipo }) => (
-          <div
-            key={chave}
-            className="rounded-lg border border-[#e3e3e3] border-t-4 bg-white px-1 py-2.5 text-center"
-            style={{ borderTopColor: TIPOS[tipo].cor }}
-          >
-            <p className="hm-mono text-xl font-bold leading-none">{stats[chave] ?? 0}</p>
-            <p className="hm-mono mt-1 text-[10px] text-neutral-500">{rotulo}</p>
-            <Icon name={TIPOS[tipo].icon} size={15} className="mx-auto mt-2 text-neutral-500" />
-          </div>
-        ))}
-      </div>
+      <div className="p-4">
+        <div className="grid grid-cols-3 gap-2">
+          {dados.map((e) => (
+            <div
+              key={e.nome}
+              className="rounded border border-neutral-800 bg-white px-2 py-2 text-left text-black shadow-[2px_2px_0_0_#000]"
+              style={{ borderTopWidth: 7, borderTopColor: e.cor }}
+            >
+              <p className="font-menu text-2xl font-extrabold leading-none">
+                {e.total ?? 0}
+              </p>
+              <p className="mt-1 font-menu text-xs text-neutral-700">
+                {e.nome}
+              </p>
+            </div>
+          ))}
+        </div>
 
-      <div className="flex items-end justify-between px-4 pb-4">
-        <p className="hm-hand -rotate-3 text-[17px] leading-tight text-neutral-500">
-          mais do que consumo,
-          <br />é sobre presença.
+        <div className="my-4 border-t-2 border-dashed border-neutral-400" />
+
+        <p className="flex items-baseline gap-2 text-left">
+          <span className="font-menu text-4xl font-extrabold leading-none text-black">
+            {totalAno}
+          </span>
+          <span className="font-menu text-sm text-neutral-700">
+            logs este ano
+          </span>
         </p>
-        <Icon name="crown" size={22} className="mb-1 text-[#F5B800]" />
+
+        <div className="mt-4 flex h-5 overflow-hidden border-2 border-neutral-800">
+          {dados.map((e) => (
+            <div
+              key={e.nome}
+              title={`${e.ano ?? 0} ${e.nome}`}
+              style={{ flex: `${Number(e.ano) || 0} 0 0`, background: e.cor }}
+            />
+          ))}
+        </div>
+
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-menu text-xs text-neutral-700">
+          {dados.map((e) => (
+            <li key={e.nome} className="flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-2.5 border border-black"
+                style={{ background: e.cor }}
+              />
+              {e.ano ?? 0} {e.nome}
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
 }
 
+/* Busca as estatísticas do mesmo jeito que o Perfil.jsx: GET /usuarios/:id */
+function EstatisticasDoUsuario({ usuarioId }) {
+  const { dados } = useApi(
+    () => api.get(`/usuarios/${usuarioId}`),
+    [usuarioId]
+  );
+
+  const stats =
+    dados?.estatisticas ?? dados?.stats ?? dados?.usuario?.estatisticas ?? [];
+
+  return <Estatisticas estatisticas={stats} />;
+}
+
 function ConvitePerfil() {
   return (
-    <section className={`${PAINEL} p-5 text-center`}>
-      <p className="hm-serif text-lg font-bold">Faça parte da comunidade</p>
-      <p className="mt-1 text-[13px] text-neutral-600">Entre para registrar logs, montar sua wishlist e escrever reviews.</p>
+    <section className={`${PAINEL} p-5 text-left`}>
+      <p className="font-menu text-lg font-bold text-black">
+        Faça parte da comunidade
+      </p>
+      <p className="mt-1 font-menu text-sm leading-relaxed text-neutral-600">
+        Entre para registrar logs, montar sua wishlist e escrever reviews.
+      </p>
       <Link
         to={ROTAS.login}
-        className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#17171a] bg-[#F8C93E] px-4 py-2 text-sm font-semibold shadow-[0_2px_0_#17171a]"
+        className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#17171a] bg-[#F8C93E] px-4 py-2 font-menu text-sm font-semibold text-black shadow-[0_2px_0_#17171a]"
       >
-        Entrar <Icon name="arrow-right" size={15} />
+        Entrar <ArrowRight size={15} />
       </Link>
     </section>
   );
 }
 
-/** Barra lateral direita: prévia do perfil, minha atividade e estatísticas. */
-export default function SidebarDireita({ me }) {
+export default function SidebarDireita({ atividadesAmigos = [] }) {
+  const { usuario: me } = useAuth();
+
   if (!me) return <ConvitePerfil />;
+
   return (
-    <>
-      <PerfilPrevia me={me} />
-      <MinhaAtividade atividades={me.atividades} />
-      <Estatisticas stats={me.stats} />
-    </>
+    <div className="space-y-4">
+      <AtividadeAmigos atividades={atividadesAmigos} meuId={me.id} />
+      <EstatisticasDoUsuario usuarioId={me.id} />
+    </div>
   );
 }

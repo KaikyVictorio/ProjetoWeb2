@@ -78,6 +78,87 @@ export default function HomePage() {
     console.warn('[home] ligue o botão "Novo log" ao pop-up existente ');
   };
 
+
+const atividadesAmigos = [
+  {
+    id: 'atividade-1',
+    tipo: 'avaliacao',
+    em: new Date(Date.now() - 2 * 60 * 60 * 1000),
+    nota: 5,
+    usuario: {
+      id: 'ana',
+      nome: 'ana_reads',
+      username: 'ana_reads',
+    },
+    obra: {
+      id: 'obra-1',
+      titulo: 'Duna',
+      tipo: 'livro',
+    },
+  },
+  {
+    id: 'atividade-2',
+    tipo: 'lista',
+    em: new Date(Date.now() - 5 * 60 * 60 * 1000),
+    usuario: {
+      id: 'pedro',
+      nome: 'pedro.jpg',
+      username: 'pedro.jpg',
+    },
+    lista: {
+      id: 'lista-1',
+      titulo: 'Jogos para zerar nas férias',
+    },
+    obra: {},
+  },
+  {
+    id: 'atividade-3',
+    tipo: 'finalizou',
+    em: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    usuario: {
+      id: 'marina',
+      nome: 'marina.exe',
+      username: 'marina.exe',
+    },
+    obra: {
+      id: 'obra-2',
+      titulo: 'Hollow Knight',
+      tipo: 'jogo',
+    },
+  },
+  {
+    id: 'atividade-4',
+    tipo: 'rotacao',
+    em: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+    usuario: {
+      id: 'lucas',
+      nome: 'lucasfilms',
+      username: 'lucasfilms',
+    },
+    obra: {
+      id: 'obra-3',
+      titulo: 'Breaking Bad',
+      tipo: 'serie',
+    },
+  },
+    {
+    id: 'atividade-4',
+    tipo: 'rotacao',
+    em: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+    usuario: {
+      id: 'lucas',
+      nome: 'lucasfilms',
+      username: 'lucasfilms',
+    },
+    obra: {
+      id: 'obra-3',
+      titulo: 'Breaking Bad',
+      tipo: 'serie',
+    },
+  },
+];
+
+
   return (
     <div className="home-root bg-white">
       <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
@@ -141,7 +222,7 @@ export default function HomePage() {
 
             {/* top-24 deixa espaço para o menu do topo; ajuste se o seu menu for mais alto/baixo */}
             <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
-              <SidebarDireita me={data.me} />
+              <SidebarDireita me={data.me}  atividadesAmigos={atividadesAmigos}/>
             </aside>
           </div>
         )}
