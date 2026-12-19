@@ -41,6 +41,7 @@ export const usuarioBasico = (u) => ({
 
 export const usuarioCompleto = (u) => ({
   ...usuarioBasico(u),
+  capa: u.capa || "",
   email: u.email,
   bio: u.bio || "",
   infos: json(u.infos, []),

@@ -42,10 +42,13 @@ router.get("/", async (req, res) => {
   res.json(linhas.map(usuarioBasico));
 });
 
-// PUT /api/usuarios/me  { nome, bio, foto, infos:[{rotulo,valor}] }
+// PUT /api/usuarios/me  { nome, bio, foto, capa, infos:[{rotulo,valor}] }
 router.put("/me", exigirLogin, async (req, res) => {
   const nome = texto(req.body.nome, 60);
   if (!nome) throw new ErroHttp(400, "Informe seu nome.");
+
+  const foto = req.body.foto === undefined ? null : texto(req.body.foto, 500);
+  const capa = req.body.capa === undefined ? null : texto(req.body.capa, 500);
 
   const infos = Array.isArray(req.body.infos)
     ? req.body.infos
@@ -55,8 +58,15 @@ router.put("/me", exigirLogin, async (req, res) => {
     : [];
 
   const usuario = await db.um(
-    "UPDATE usuarios SET nome = $1, bio = $2, foto = $3, infos = $4::jsonb WHERE id = $5 RETURNING *",
-    [nome, texto(req.body.bio, 300), texto(req.body.foto, 500), JSON.stringify(infos), req.usuario.id]
+    `UPDATE usuarios
+     SET nome = $1,
+         bio = $2,
+         foto = COALESCE($3, foto),
+         capa = COALESCE($4, capa),
+         infos = $5::jsonb
+     WHERE id = $6
+     RETURNING *`,
+    [nome, texto(req.body.bio, 300), foto, capa, JSON.stringify(infos), req.usuario.id]
   );
   res.json({ usuario: usuarioCompleto(usuario) });
 });
@@ -180,29 +190,34 @@ fs.mkdirSync(DIR_UPLOADS, { recursive: true });
 
 const EXTENSOES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
 
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: DIR_UPLOADS,
-    filename: (_req, file, cb) => cb(null, crypto.randomUUID() + EXTENSOES[file.mimetype]),
-  }),
-  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
-  fileFilter: (_req, file, cb) => cb(null, Boolean(EXTENSOES[file.mimetype])),
-});
-
-function receberFoto(req, res, next) {
-  upload.single("foto")(req, res, (err) => {
-    if (!err) return next();
-    const grande = err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE";
-    next(new ErroHttp(400, grande ? "A imagem deve ter no máximo 2 MB." : "Falha ao enviar a imagem."));
+function criarRecebedor(campo, maxMB) {
+  const upload = multer({
+    storage: multer.diskStorage({
+      destination: DIR_UPLOADS,
+      filename: (_req, file, cb) => cb(null, crypto.randomUUID() + EXTENSOES[file.mimetype]),
+    }),
+    limits: { fileSize: maxMB * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => cb(null, Boolean(EXTENSOES[file.mimetype])),
   });
+
+  return (req, res, next) => {
+    upload.single(campo)(req, res, (err) => {
+      if (!err) return next();
+      const grande = err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE";
+      next(new ErroHttp(400, grande ? `A imagem deve ter no máximo ${maxMB} MB.` : "Falha ao enviar a imagem."));
+    });
+  };
 }
+
+const receberFoto = criarRecebedor("foto", 2);
+const receberCapa = criarRecebedor("capa", 5);
 
 function apagarArquivo(url) {
   if (!url?.startsWith("/api/uploads/")) return;
   fs.unlink(path.join(DIR_UPLOADS, path.basename(url)), () => {});
 }
 
-// POST /api/usuarios/me/foto  
+// POST /api/usuarios/me/foto
 router.post("/me/foto", exigirLogin, receberFoto, async (req, res) => {
   if (!req.file) throw new ErroHttp(400, "Envie uma imagem JPG, PNG ou WebP de até 2 MB.");
 
@@ -219,6 +234,26 @@ router.delete("/me/foto", exigirLogin, async (req, res) => {
   const atual = await db.um("SELECT foto FROM usuarios WHERE id = $1", [req.usuario.id]);
   await db.query("UPDATE usuarios SET foto = '' WHERE id = $1", [req.usuario.id]);
   apagarArquivo(atual?.foto);
+  res.status(204).end();
+});
+
+// POST /api/usuarios/me/capa
+router.post("/me/capa", exigirLogin, receberCapa, async (req, res) => {
+  if (!req.file) throw new ErroHttp(400, "Envie uma imagem JPG, PNG ou WebP de até 5 MB.");
+
+  const atual = await db.um("SELECT capa FROM usuarios WHERE id = $1", [req.usuario.id]);
+  const url = `/api/uploads/${req.file.filename}`;
+
+  await db.query("UPDATE usuarios SET capa = $1 WHERE id = $2", [url, req.usuario.id]);
+  apagarArquivo(atual?.capa);
+  res.json({ capa: url });
+});
+
+// DELETE /api/usuarios/me/capa
+router.delete("/me/capa", exigirLogin, async (req, res) => {
+  const atual = await db.um("SELECT capa FROM usuarios WHERE id = $1", [req.usuario.id]);
+  await db.query("UPDATE usuarios SET capa = '' WHERE id = $1", [req.usuario.id]);
+  apagarArquivo(atual?.capa);
   res.status(204).end();
 });
 

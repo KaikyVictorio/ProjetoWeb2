@@ -5,10 +5,14 @@ CREATE TABLE IF NOT EXISTS usuarios (
   email      TEXT NOT NULL,
   senha_hash TEXT NOT NULL,
   foto       TEXT NOT NULL DEFAULT '',
+  capa       TEXT NOT NULL DEFAULT '',
   bio        TEXT NOT NULL DEFAULT '',
   infos      JSONB NOT NULL DEFAULT '[]'::jsonb,
   criado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Migração segura: adiciona a coluna capa em bancos já existentes
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS capa TEXT NOT NULL DEFAULT '';
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_usuarios_usuario_lower ON usuarios (LOWER(usuario));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_usuarios_email_lower ON usuarios (LOWER(email));
