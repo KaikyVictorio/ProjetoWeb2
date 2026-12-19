@@ -140,6 +140,34 @@ test("se o monólito cair, escrita e listas respondem 503 (e não 500)", async (
   legadoNoAr = true;
 });
 
+test("listas ordenam do mais recente, validam id e limitam em 100", async () => {
+  assert.equal((await chamar("GET", "/usuarios/abc/seguidores")).status, 400);
+  assert.equal((await chamar("GET", "/usuarios/0/seguindo")).status, 400);
+
+  assert.equal((await chamar("POST", "/usuarios/1/seguir", token(3))).status, 204);
+  assert.equal((await chamar("POST", "/usuarios/1/seguir", token(2))).status, 204);
+  const seg = await chamar("GET", "/usuarios/1/seguidores");
+  assert.equal(seg.status, 200);
+  assert.deepEqual(seg.corpo.map((u) => u.id), [2, 3]);
+
+  const { db } = await import("../src/db.js");
+  for (let i = 10; i < 120; i++) {
+    USUARIOS.push({ id: i, nome: `U${i}`, usuario: `u${i}`, foto: "" });
+    db.prepare("INSERT INTO seguidores (seguidor_id, seguido_id) VALUES (?, ?)").run(i, 1);
+  }
+  const padrao = await chamar("GET", "/usuarios/1/seguidores");
+  assert.equal(padrao.status, 200);
+  assert.equal(padrao.corpo.length, 100);
+  assert.equal(padrao.corpo[0].id, 119);
+
+  const acima = await chamar("GET", "/usuarios/1/seguidores?limite=500");
+  assert.equal(acima.status, 200);
+  assert.equal(acima.corpo.length, 100);
+
+  db.prepare("DELETE FROM seguidores WHERE seguidor_id >= 10").run();
+  USUARIOS.length = 3;
+});
+
 test("rota inexistente devolve JSON", async () => {
   const r = await chamar("GET", "/nada");
   assert.equal(r.status, 404);

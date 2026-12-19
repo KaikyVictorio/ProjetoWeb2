@@ -8,8 +8,9 @@ import { useAuth } from "../context/AuthContext";
 import { useLogs } from "../context/LogsContext";
 import { useApi } from "../hooks/useApi";
 import Avatar from "../components/Avatar"
+import ModalSeguidores from "../components/ModalSeguidores";
 
-const fundo = "url('https://i.pinimg.com/736x/79/1e/78/791e78da281e281ddbb3a27929943f0b.jpg')";
+const fundo = "url('https://i.pinimg.com/1200x/6a/ea/b3/6aeab335de6da305174433beefbcdaed.jpg')";
 
 // Layout do perfil. Serve para o meu perfil (/perfil) e para o de outras pessoas (/usuarios/:id).
 // As páginas internas recebem { usuarioId, base, ehMeu, usuario } por useOutletContext().
@@ -18,6 +19,7 @@ function PerfilLayout({ usuarioId, base, ehMeu }) {
   const { abrirModal } = useLogs();
   const navigate = useNavigate();
   const [erroSeguir, setErroSeguir] = useState("");
+  const [modalLista, setModalLista] = useState(null);
 
   const { dados: usuario, carregando, erro, recarregar } = useApi(
     () => api.get(`/usuarios/${usuarioId}`),
@@ -59,7 +61,7 @@ return (
 
       <aside className="w-full md:sticky md:top-4 md:w-67 md:shrink-0 space-y-6">
 
-        <Card className="overflow-hidden rounded-xl outline outline-1 outline-offset-5 outline-slate-300 !p-0">
+        <Card className="overflow-hidden rounded-xl outline outline-1 outline-offset-5 outline-slate-200 !p-0">
 
           <div className="relative -mx-2 -mt-2 mb-10">
 
@@ -73,7 +75,7 @@ return (
             />
 
             <div className="absolute -bottom-8 left-1 h-26 w-26
-             overflow-hidden rounded-full border-4 border-white bg-slate-700 shadow-md">
+            overflow-hidden rounded-full border-4 border-white bg-slate-700 shadow-md">
               <Avatar
                 src={usuario.foto}
                 nome={usuario.nome}
@@ -115,23 +117,31 @@ return (
 
             <div className="mt-5 grid grid-cols-2 gap-3 font-menu">
 
-              <div className="flex h-15 w-25 flex-col items-center justify-center rounded-xl border border-slate-100 bg-white-100">
+              <button
+                type="button"
+                onClick={() => setModalLista("seguidores")}
+                className="flex h-15 w-25 cursor-pointer flex-col items-center justify-center rounded-xl border border-slate-100 bg-white-100 transition hover:border-slate-300 hover:bg-neutral-50"
+              >
                 <strong className="text-xl leading-tight">
                   {usuario.seguidores}
                 </strong>
                 <span className="mt-1 text-xs text-neutral-600">
                   Seguidores
                 </span>
-              </div>
+              </button>
 
-              <div className="flex h-15 w-25 flex-col items-center justify-center rounded-xl border border-slate-100 bg-white-100">
+              <button
+                type="button"
+                onClick={() => setModalLista("seguindo")}
+                className="flex h-15 w-25 cursor-pointer flex-col items-center justify-center rounded-xl border border-slate-100 bg-white-100 transition hover:border-slate-300 hover:bg-neutral-50"
+              >
                 <strong className="text-xl leading-tight">
                   {usuario.seguindo}
                 </strong>
                 <span className="mt-1 text-xs text-neutral-700">
                   Seguindo
                 </span>
-              </div>
+              </button>
 
             </div>
 
@@ -226,6 +236,15 @@ return (
       </div>
 
     </div>
+    {modalLista && (
+      <ModalSeguidores
+        usuarioId={usuario.id}
+        tipo={modalLista}
+        ehMeu={ehMeu}
+        onClose={() => setModalLista(null)}
+        onMudou={recarregar}
+      />
+    )}
   </div>
 );
 }
