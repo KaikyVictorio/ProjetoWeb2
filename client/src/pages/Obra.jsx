@@ -230,14 +230,25 @@ function ObraConteudo({ obra }) {
   }
 
   return (
-        <div className="bg-cover bg-center bg-fixed bg-repeat bg-size-[170px]"
-      style={{ backgroundImage: "url('https://i.pinimg.com/736x/79/1e/78/791e78da281e281ddbb3a27929943f0b.jpg')" }}>
-    <div className="mx-auto w-full max-w-5xl px- py-5">
-      <Card titulo={emoji[obra.categoria]}>
-        <div className="p-7 grid gap-x-10 gap-y-10 md:grid-cols-[250px_1fr_250px]">
+        <div className="bg-cover bg-center bg-fixed bg-repeat bg-size-[170px]">
+    <div className="mx-auto w-full max-w-6xl px- py-1">
+      <Card>
+        <div aria-hidden="true" className="relative -mx-4 -mt-4 h-45 overflow-hidden" style={{ backgroundColor: cor }}>
+          {obra.imagem && (
+            <img
+              src={obra.imagem}
+              alt=""
+              className="absolute inset-0 h-full w-full scale-150 object-cover blur-xl saturate-130"
+              onError={(e) => (e.currentTarget.style.display = "none")}
+            />
+          )}
+          <div className="absolute inset-0 bg-linear-to-b from-transparent from-30% to-white" />
+        </div>
+
+        <div className="relative -mt-10 px-7 pb-7 grid gap-x-10 gap-y-10 md:grid-cols-[250px_1fr_250px]">
 
           <div className="mx-auto w-[200px] md:row-span-2 md:mx-0">
-            <div className="rounded-lg relative h-[370px] w-[250px] overflow-hidden border-2 border-neutral-800 bg-neutral-300 shadow-[4px_4px_0_0_#000]">
+            <div className="rounded-lg relative h-[380px] w-[250px] overflow-hidden border-2 border-neutral-800 bg-neutral-300 shadow-[4px_4px_0_0_#000]">
               <span className="absolute inset-0 grid place-items-center font-mono text-xs uppercase text-neutral-500">
                 sem capa
               </span>
@@ -260,7 +271,7 @@ function ObraConteudo({ obra }) {
               {obra.titulo}
             </h1>
 
-            <p className="mt-3! flex flex-wrap items-center gap-5 font-menu">
+            <p className="mt-3! mb-3! flex flex-wrap items-center gap-5 font-menu text-lg">
               <TagTipo tipo={obra.categoria} />
               <span className="text-neutral-600">{obra.ano}</span>
               {obra.autor && (
@@ -272,15 +283,15 @@ function ObraConteudo({ obra }) {
             </p>
 
             {obra.sinopse && (
-              <p className="text-justify font-menu text-base leading-relaxed text-neutral-800">{obra.sinopse}</p>
+              <p className=" mt-5! text-justify font-menu text-base leading-relaxed text-neutral-800">{obra.sinopse}</p>
             )}
 
             {obra.generos?.length > 0 && (
-              <ul className="mt-5 flex flex-wrap gap-2">
+              <ul className="mt-6 flex flex-wrap gap-2">
                 {obra.generos.map((g) => (
                   <li
                     key={g}
-                    className="rounded-full border-2 border-neutral-500 bg-white px-3 py-0.5 font-mono text-xs uppercase"
+                    className="rounded-full border-2 border-neutral-500 bg-white px-3 py-1 font-mono text-xs uppercase"
                   >
                     {g}
                   </li>
@@ -320,7 +331,7 @@ function ObraConteudo({ obra }) {
             )}
           </div>
 
-          <div className="rounded-xl self-center border-1 border-neutral-500 bg-[radial-gradient(ellipse_at_center,#f0f0f0_35%,#fff_100%)] shadow-[2px_1px_0_0_#333]">
+          <div className="rounded-xl self-center border-2 border-neutral-200 bg-[radial-gradient(ellipse_at_center,#fafafa_35%,#fff_100%)] shadow-[2px_1px_0_0_#888]">
             <div className="flex divide-x-1 divide-neutral-500 border-b-1 border-neutral-400">
               <BotaoRapido
                 nome="log"

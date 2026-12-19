@@ -38,7 +38,7 @@ app.delete("/usuarios/:id/seguir", exigirLogin, (req, res) => {
 // Lista quem segue / quem é seguido, já com nome e foto e com "euSigo" para quem está logado
 async function listar(req, res, { filtro, outro }) {
   const id = idParam(req.params.id, "Usuário");
-  const { limite, offset } = paginacao(req.query);
+  const { limite, offset } = paginacao(req.query, 100, 100);
 
   const ids = db
     .prepare(

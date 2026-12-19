@@ -8,6 +8,7 @@ import obrasRouter from "./routes/obras.js";
 import logsRouter from "./routes/logs.js";
 import listasRouter from "./routes/listas.js";
 import meRouter from "./routes/me.js";
+import notasRotacaoRouter from "./routes/notasRotacao.js";
 import internoRouter from "./routes/interno.js";
 import { DIR_UPLOADS } from "./routes/usuarios.js";
 
@@ -24,6 +25,7 @@ app.use("/api/obras", obrasRouter);
 app.use("/api/logs", logsRouter);
 app.use("/api/listas", listasRouter);
 app.use("/api/me", meRouter);
+app.use("/api/notas-rotacao", notasRotacaoRouter);
 app.use("/api/interno", internoRouter);
 
 app.use("/api/uploads", express.static(DIR_UPLOADS, { maxAge: "7d" }));

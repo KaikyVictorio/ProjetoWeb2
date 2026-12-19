@@ -55,7 +55,7 @@ export default function Navbar() {
   return (
     <header>
       <nav className="relative bg-white p-2 text-[16px] font-bold uppercase text-black font-menu">
-        <div className="mx-auto grid w-full max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-4">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-4">
 
           {/* esquerda */}
           <div className="min-w-0 text-left">
@@ -129,7 +129,7 @@ export default function Navbar() {
                 </Link>
                 <Link
                   to="/cadastro"
-                  className="rounded-sm border border-slate-300 bg-gray-700 px-3 py-2 text-white shadow-[2px_1px_0_0_#554769]"
+                  className="rounded-lg border border-slate-600 bg-gray-700 px-3 py-1.5 text-white shadow-[2px_1px_0_0_#554769]"
                 >
                   Criar conta
                 </Link>

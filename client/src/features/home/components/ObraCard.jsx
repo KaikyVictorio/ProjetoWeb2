@@ -34,10 +34,10 @@ export default function ObraCard({ obra, naWishlist = false, onToggleWishlist })
       </div>
 
       <Link to={href} className="mt-2 block">
-        <h3 className="hm-mono truncate text-[13px] font-bold text-[#17171a]" title={obra.titulo}>
+        <h3 className="hm-mono truncate text-[15px] font-bold text-[#17171a]" title={obra.titulo}>
           {obra.titulo}
         </h3>
-        <p className="hm-mono text-[11px] text-neutral-500">
+        <p className="hm-mono text-[13px] text-neutral-700">
           {TIPOS[obra.tipo]?.singular ?? obra.tipo}
           {obra.ano ? ` • ${obra.ano}` : ''}
         </p>

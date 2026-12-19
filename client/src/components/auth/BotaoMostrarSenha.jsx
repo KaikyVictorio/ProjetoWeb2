@@ -1,16 +1,29 @@
 // Botão "mostrar / ocultar" usado dentro dos campos de senha.
 // `idCampo` é o id do input de senha que ele controla.
-export default function BotaoMostrarSenha({ id, idCampo, mostrando, aoAlternar }) {
+
+import { Eye, EyeOff } from "lucide-react";
+
+export default function BotaoMostrarSenha({
+  id,
+  idCampo,
+  mostrando,
+  aoAlternar,
+}) {
   return (
     <button
       id={id}
       type="button"
       onClick={aoAlternar}
+      aria-label={mostrando ? "Ocultar senha" : "Mostrar senha"}
       aria-pressed={mostrando}
       aria-controls={idCampo}
-      className="rounded px-2 py-1 text-xs font-bold underline underline-offset-2 hover:bg-neutral-100"
+      className="inline-flex items-center justify-center rounded p-2 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
     >
-      {mostrando ? "ocultar" : "mostrar"}
+      {mostrando ? (
+        <EyeOff size={20} strokeWidth={1.8} />
+      ) : (
+        <Eye size={20} strokeWidth={1.8} />
+      )}
     </button>
   );
 }

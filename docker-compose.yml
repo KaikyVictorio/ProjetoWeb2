@@ -7,12 +7,33 @@ services:
       - "3000:3000"
     environment:
       - CATALOGO_URL=http://catalogo:4001
+      - SOCIAL_URL=http://social:4002
       - LEGADO_URL=http://server:3001
     volumes:
       - ./gateway:/app
       - /app/node_modules
     depends_on:
       - catalogo
+      - social
+      - server
+
+  social:
+    build:
+      context: ./services/social
+      target: dev
+    ports:
+      - "4002:4002"
+    env_file:
+      - path: ./services/social/.env
+        required: false
+    environment:
+      - LEGADO_URL=http://server:3001
+      - SOCIAL_DB_PATH=/app/data/social.db
+    volumes:
+      - ./services/social:/app
+      - /app/node_modules
+      - socialdata:/app/data
+    depends_on:
       - server
 
   catalogo:
@@ -55,6 +76,7 @@ services:
         required: false
     environment:
       - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/${POSTGRES_DB:-estante}
+      - SOCIAL_URL=http://social:4002
     volumes:
       - ./server:/app
       - /app/node_modules
@@ -80,3 +102,4 @@ services:
 volumes:
   dbdata:
   uploads:
+  socialdata:

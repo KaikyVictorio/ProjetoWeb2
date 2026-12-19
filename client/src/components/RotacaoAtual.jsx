@@ -6,20 +6,21 @@ import ModalBuscaObra from "./ModalBuscaObra";
 import { api } from "../api";
 import { MAX_ROTACAO, ordemRotacao, rotacaoInfo } from "../constants";
 
-// rotacao: { lendo: [], jogando: [], assistindo: [] }   fila: primeiras obras da wishlist
-// `editavel` só no meu perfil: libera adicionar e remover
-export default function RotacaoAtual({ rotacao, fila, base, editavel, onMudou }) {
-  const [indice, setIndice] = useState(0);
+export default function RotacaoAtual({ rotacao, fila, base, editavel, onMudou, indice: indiceProp, onMudarIndice }) {
+  const [indiceInterno, setIndiceInterno] = useState(0);
   const [escolhendo, setEscolhendo] = useState(false);
   const [erro, setErro] = useState("");
 
+  const indice = indiceProp ?? indiceInterno;
   const acao = ordemRotacao[indice];
   const info = rotacaoInfo[acao];
   const itens = rotacao[acao].slice(0, MAX_ROTACAO);
 
   function proxima() {
     setErro("");
-    setIndice((i) => (i + 1) % ordemRotacao.length);
+    const proximo = (indice + 1) % ordemRotacao.length;
+    if (onMudarIndice) onMudarIndice(proximo);
+    else setIndiceInterno(proximo);
   }
 
   async function mudar(operacao) {
@@ -68,7 +69,7 @@ export default function RotacaoAtual({ rotacao, fila, base, editavel, onMudou })
         </p>
       )}
 
-      <div className="-mx-4 -mb-4 mt-5 flex items-center gap-3 border-t-2 border-dashed border-neutral-400 bg-neutral-100 px-4 py-3 text-black">
+      <div className="-mx-4 -mb-4 mt-5 flex items-center gap-3 rounded-b-xl border-t-2 border-dashed border-neutral-400 bg-neutral-100 px-4 py-3 text-black">
         <span className="font-mono text-xs uppercase">na fila</span>
 
         <div className="flex gap-2">

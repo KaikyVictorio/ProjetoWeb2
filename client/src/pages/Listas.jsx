@@ -9,12 +9,12 @@ export default function Listas() {
   const recentes = dados ?? [];
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-10">
-      <p className="mb-0 mt-10! pb-10 text-left font-menu font-bold text-[50px] tracking-wide">
+    <div className="mx-auto w-full max-w-6xl px-4 py-10">
+      <p className="mb-0 mt-10! pb-10 text-left font-menu font-bold text-[55px] tracking-wide">
         Listas da comunidade
       </p>
 
-      <h2 className="mb-10! font-bold! text-left font-menu tracking-wide text-[25px]!">Mais recentes:</h2>
+      <h2 className="mb-10! font-bold! text-left font-menu tracking-wide text-[30px]!">Mais recentes:</h2>
 
       {erro && <MensagemErro erro={erro} onTentarDeNovo={recarregar} />}
       {carregando && !dados && <Carregando />}
@@ -22,7 +22,7 @@ export default function Listas() {
         <p className="text-slate-400">Nenhuma lista criada ainda.</p>
       )}
 
-      <div className="grid gap-x-15 gap-y-10 sm:grid-cols-2 md:grid-cols-3">
+      <div className="grid gap-x-7 gap-y-10 sm:grid-cols-2 md:grid-cols-4">
         {/* widget "comece a sua lista" */}
         <Link
           to="/listas/nova"

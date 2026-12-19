@@ -34,7 +34,7 @@ const CAPAS_EXEMPLO = [
 // Textos do painel em cada tela
 const TEXTOS = {
   login: {
-    chamada: "diário de leituras, séries e jogos",
+    chamada: "seu diário de leituras, séries e jogos",
     antes: "Tudo o que você ",
     destaque: "lê, assiste e joga",
     depois: ", num só lugar.",
@@ -51,19 +51,52 @@ const TEXTOS = {
   },
 };
 
+
+import { useEffect, useState } from "react";
+
+function TextoDigitando({ texto }) {
+  const [textoVisivel, setTextoVisivel] = useState("");
+
+  useEffect(() => {
+    setTextoVisivel("");
+
+    let indice = 0;
+
+    const intervalo = setInterval(() => {
+      indice++;
+
+      setTextoVisivel(texto.slice(0, indice));
+
+      if (indice >= texto.length) {
+        clearInterval(intervalo);
+      }
+    }, 45);
+
+    return () => clearInterval(intervalo);
+  }, [texto]);
+
+  return (
+    <span className="texto-digitando">
+      {textoVisivel}
+      <span className="cursor-digitando" aria-hidden="true">|</span>
+    </span>
+  );
+}
+
+
 export default function PainelBoasVindas({ variante = "login" }) {
   const texto = TEXTOS[variante] ?? TEXTOS.login;
 
   return (
     <aside id="painel-boas-vindas" className="hidden flex-col justify-center gap-10 lg:flex">
       <div className="flex flex-col gap-4">
-        <p className="text-xs font-bold uppercase tracking-widest text-neutral-500">{texto.chamada}</p>
-        <h1 className="my-0! text-4xl! font-bold! leading-tight! tracking-normal! text-balance">
+        <p className="text-xs font-menu font-bold uppercase tracking-widest text-neutral-600">{texto.chamada}</p>
+        <h1 className="my-0! text-[50px]! font-bold! leading-tight! tracking-normal! text-balance">
           {texto.antes}
           <span className="marca-texto">{texto.destaque}</span>
           {texto.depois}
         </h1>
-        <p className="max-w-md text-sm leading-relaxed text-neutral-600">{texto.descricao}</p>
+        <p className="text-base leading-relaxed text-neutral-700 min-h-[3.5rem]"><TextoDigitando texto={texto.descricao} /></p>
       </div>
 
       <ul id="lista-capas-exemplo" className="flex items-end gap-5" aria-label="Tipos de obra">
@@ -71,7 +104,7 @@ export default function PainelBoasVindas({ variante = "login" }) {
           <li
             key={capa.id}
             id={capa.id}
-            className={`card-retro w-37 overflow-hidden ${capa.rotacao} ${capa.deslocamento}`}
+            className={`card-retro w-40 overflow-hidden ${capa.rotacao} ${capa.deslocamento}`}
           >
             <div className="relative h-55" style={ESTAMPAS[capa.tipo]}>
               <span className="absolute left-2 top-2 rounded-full border-2 border-tinta bg-white px-2 py-0.5 text-[10px] font-bold">
