@@ -116,7 +116,7 @@ export default function FormularioLogin({ aoEntrar }) {
         id="botao-entrar"
         type="submit"
         disabled={enviando}
-        className="botao-retro w-full bg-neutral-900 py-3 text-white shadow-[0_4px_0_0_var(--color-livro)]"
+        className="botao-retro w-full bg-neutral-800 py-3 text-white shadow-[0_4px_0_0_var(--color-livro)]"
       >
         {enviando ? "entrando..." : "entrar →"}
       </button>

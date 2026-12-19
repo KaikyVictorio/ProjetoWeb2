@@ -21,7 +21,7 @@ export default function CampoTexto({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-bold uppercase tracking-widest">
+      <label htmlFor={id} className="text-xs font-menu font-bold uppercase tracking-widest">
         {rotulo}
       </label>
 

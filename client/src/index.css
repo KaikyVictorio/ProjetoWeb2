@@ -140,7 +140,7 @@ code {
   }
 
   .card-retro {
-    @apply rounded-lg bg-white outline outline-slate-700 shadow-[6px_0px_0_0_#171717];
+    @apply rounded-lg bg-white outline outline-slate-600 shadow-[6px_0px_0_0_#171717];
   }
 
   .botao-retro {
@@ -151,8 +151,8 @@ code {
   }
 
   .campo-retro {
-    @apply w-full rounded-md border-2 border-neutral-900 bg-white px-3 py-2.5 text-sm
-      placeholder:text-neutral-400 focus:outline-none focus:ring-4 focus:ring-destaque/60;
+    @apply w-full rounded-md border-2 border-neutral-900 bg-white px-3 py-3 text-sm
+      placeholder:text-sm text-neutral-900 focus:outline-none focus:ring-4 focus:ring-destaque/60;
   }
 
   .campo-retro[aria-invalid="true"] {
@@ -165,4 +165,40 @@ code {
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
+}
+
+.texto-digitando {
+  display: inline;
+}
+
+.cursor-digitando {
+  display: inline-block;
+  margin-left: 2px;
+  font-weight: 300;
+  color: var(--cor-destaque, currentColor);
+  animation: piscar-cursor 0.8s ease-in-out infinite;
+}
+
+@keyframes piscar-cursor {
+  0%, 100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-digitando {
+    animation: none;
+  }
+}
+
+.card-retro {
+  transition: translate 300ms ease;
+}
+
+.card-retro:hover {
+  translate: 0 -8px;
 }
