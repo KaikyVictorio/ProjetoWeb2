@@ -56,6 +56,10 @@ function Formulario({ lista }) {
   async function salvar(e) {
     e.preventDefault();
     if (!titulo.trim()) return;
+    if (ids.length === 0) {
+      setErro("Adicione pelo menos 1 obra à lista.");
+      return;
+    }
 
     const dados = { titulo: titulo.trim(), descricao: descricao.trim(), obraIds: ids };
     setErro("");
@@ -98,7 +102,7 @@ function Formulario({ lista }) {
             <input
               value={titulo}
               onChange={(e) => setTitulo(e.target.value)}
-              maxLength={60}
+              maxLength={46}
               required
               placeholder="Ex.: Jogos para zerar em um fim de semana"
               className={campo}

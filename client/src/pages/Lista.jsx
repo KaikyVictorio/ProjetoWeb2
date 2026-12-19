@@ -58,7 +58,7 @@ export default function Lista() {
               {lista.titulo}
             </h1>
 
-            <p className="mt-3 flex items-center gap-2 font-mono text-sm text-neutral-600">
+            <p className="mt-3 flex items-center gap-2 font-menu text-base text-neutral-700">
               <span className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full border border-neutral-500 bg-slate-700 text-xs text-slate-200">
                 <Avatar src={lista.autor.foto} nome={lista.autor.usuario} className="h-full w-full" />
               </span>
@@ -105,7 +105,7 @@ export default function Lista() {
         {erroExcluir && <p role="alert" className="mt-3 text-left text-sm text-red-700">{erroExcluir}</p>}
 
         {lista.descricao && (
-          <p className="mt-5! p-1 whitespace-pre-line text-left text-base leading-relaxed text-neutral-900">
+          <p className="mt-5! p-1 whitespace-pre-line break-words text-left text-base leading-relaxed text-neutral-800 text-lg tracking-tight">
             {lista.descricao}
           </p>
         )}

@@ -44,10 +44,13 @@ async function dadosDaLista(body) {
       )
     : new Set();
 
+  const obraIds = unicos.filter((id) => existentes.has(id));
+  if (obraIds.length === 0) throw new ErroHttp(400, "Adicione pelo menos 1 obra à lista.");
+
   return {
     titulo,
     descricao: texto(body.descricao, 1000),
-    obraIds: unicos.filter((id) => existentes.has(id)),
+    obraIds,
   };
 }
 
