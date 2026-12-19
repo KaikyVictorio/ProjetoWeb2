@@ -78,3 +78,32 @@ export async function buscarLog(id, executor = db) {
   const linha = await executor.um(`${SELECT_LOG} WHERE l.id = $1`, [id]);
   return linha ? logJson(linha) : null;
 }
+
+export const SELECT_NOTA_ROTACAO = `
+  SELECT nr.*, u.usuario AS u_usuario,
+         o.titulo AS o_titulo, o.ano AS o_ano, o.categoria AS o_categoria
+  FROM notas_rotacao nr
+  JOIN usuarios u ON u.id = nr.usuario_id
+  JOIN obras o ON o.id = nr.obra_id
+`;
+
+export const notaRotacaoJson = (r) => ({
+  id: r.id,
+  usuarioId: r.usuario_id,
+  usuario: r.u_usuario,
+  obraId: r.obra_id,
+  texto: r.texto,
+  criadoEm: r.criado_em,
+  atualizadoEm: r.atualizado_em,
+  obra: {
+    id: r.obra_id,
+    titulo: r.o_titulo,
+    ano: r.o_ano,
+    tipo: r.o_categoria,
+  },
+});
+
+export async function buscarNotaRotacao(id, executor = db) {
+  const linha = await executor.um(`${SELECT_NOTA_ROTACAO} WHERE nr.id = $1`, [id]);
+  return linha ? notaRotacaoJson(linha) : null;
+}

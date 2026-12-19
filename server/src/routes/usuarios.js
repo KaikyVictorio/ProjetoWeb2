@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "../db.js";
 import { exigirLogin, loginOpcional } from "../auth.js";
-import { logJson, obraResumo, SELECT_LOG, usuarioBasico, usuarioCompleto } from "../serializers.js";
+import { logJson, notaRotacaoJson, obraResumo, SELECT_LOG, SELECT_NOTA_ROTACAO, usuarioBasico, usuarioCompleto } from "../serializers.js";
 import { favoritos, wishlist, wishlistRecentes } from "../colecoes.js";
 import { contagens, removerUsuario } from "../social.js";
 import { ErroHttp, idParam, like, paginacao, texto } from "../util.js";
@@ -100,7 +100,9 @@ router.get("/:id/resumo", async (req, res) => {
   ]);
 
   const rotacao = { lendo: [], jogando: [], assistindo: [] };
-  for (const o of rotacaoLinhas) rotacao[ACAO_POR_CATEGORIA[o.categoria]].push(obraResumo(o));
+  for (const o of rotacaoLinhas) {
+    rotacao[ACAO_POR_CATEGORIA[o.categoria]].push({ ...obraResumo(o), tipo: o.categoria });
+  }
 
   // fila = 3 últimas da wishlist (que é do serviço services/wishlist; fora do ar = fila vazia)
   const idsValidos = idsFila.map(Number).filter((n) => Number.isInteger(n) && n > 0);
@@ -137,6 +139,15 @@ router.get("/:id/resumo", async (req, res) => {
   );
 
   res.json({ rotacao, fila, atividade, estatisticas });
+});
+
+router.get("/:id/notas-rotacao", async (req, res) => {
+  const usuario = await usuarioOuErro(idParam(req.params.id));
+  const linhas = await db.todos(
+    `${SELECT_NOTA_ROTACAO} WHERE nr.usuario_id = $1 ORDER BY nr.criado_em, nr.id`,
+    [usuario.id]
+  );
+  res.json(linhas.map(notaRotacaoJson));
 });
 
 // GET /api/usuarios/:id/logs?apenasReviews=1

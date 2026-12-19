@@ -17,7 +17,7 @@ let base;
 
 before(async () => {
   await pool.query(
-    "TRUNCATE usuarios, obras, logs, notas, favoritos, wishlist, rotacao, listas, lista_obras, seguidores RESTART IDENTITY CASCADE"
+    "TRUNCATE usuarios, obras, logs, notas, favoritos, wishlist, rotacao, notas_rotacao, listas, lista_obras, seguidores RESTART IDENTITY CASCADE"
   );
   await popularSeVazio();
   await new Promise((ok) => {
@@ -311,6 +311,85 @@ test("integração com os serviços de favoritos e wishlist", async () => {
   const resumo = await api("GET", `/usuarios/${estado.eu}/resumo`);
   assert.deepEqual(resumo.corpo.fila.map((o) => o.id), [segundo, primeiro]);
   assert.deepEqual(Object.keys(resumo.corpo.fila[0]).sort(), ["ano", "categoria", "id", "imagem", "titulo"]);
+});
+
+test("notas da rotação: regras de dono, rotação, limite, texto e remoção em cascata", async () => {
+  const jogos = (await api("GET", "/obras?categoria=jogo")).corpo;
+  const livros = (await api("GET", "/obras?categoria=livro")).corpo;
+
+  assert.equal((await api("GET", "/usuarios/99999/notas-rotacao")).status, 404);
+  assert.deepEqual((await api("GET", `/usuarios/${estado.eu}/notas-rotacao`)).corpo, []);
+
+  assert.equal((await api("POST", "/notas-rotacao", { obraId: jogos[0].id, texto: "Oi" })).status, 401);
+
+  for (const j of jogos) {
+    await api("DELETE", `/me/rotacao/${j.id}`, null, estado.token);
+  }
+  for (const j of jogos.slice(0, 4)) {
+    assert.equal((await api("POST", "/me/rotacao", { obraId: j.id }, estado.token)).status, 201);
+  }
+  assert.equal((await api("POST", "/me/rotacao", { obraId: livros[0].id }, estado.token)).status, 201);
+
+  const resumo = await api("GET", `/usuarios/${estado.eu}/resumo`);
+  const jogoResumo = resumo.corpo.rotacao.jogando.find((o) => o.id === jogos[0].id);
+  assert.equal(jogoResumo.tipo, "jogo");
+  assert.equal(jogoResumo.ano, jogos[0].ano);
+
+  assert.equal((await api("POST", "/notas-rotacao", { obraId: jogos[4].id, texto: "Fora" }, estado.token)).status, 400);
+  assert.equal((await api("POST", "/notas-rotacao", { obraId: jogos[0].id, texto: "   " }, estado.token)).status, 400);
+  assert.equal((await api("POST", "/notas-rotacao", { obraId: jogos[0].id, texto: "a".repeat(201) }, estado.token)).status, 400);
+
+  const criada = await api("POST", "/notas-rotacao", { obraId: jogos[0].id, texto: "  Muito bom!  " }, estado.token);
+  assert.equal(criada.status, 201);
+  assert.equal(criada.corpo.texto, "Muito bom!");
+  assert.equal(criada.corpo.usuario, "maria");
+  assert.deepEqual(Object.keys(criada.corpo.obra).sort(), ["ano", "id", "tipo", "titulo"]);
+  assert.equal(criada.corpo.obra.tipo, "jogo");
+  assert.equal(criada.corpo.obra.ano, jogos[0].ano);
+
+  const duplicada = await api("POST", "/notas-rotacao", { obraId: jogos[0].id, texto: "De novo" }, estado.token);
+  assert.equal(duplicada.status, 400);
+
+  for (const j of jogos.slice(1, 4)) {
+    const r = await api("POST", "/notas-rotacao", { obraId: j.id, texto: `Jogando ${j.titulo}` }, estado.token);
+    assert.equal(r.status, 201);
+  }
+
+  await pool.query("INSERT INTO rotacao (usuario_id, obra_id) VALUES ($1, $2)", [estado.eu, jogos[4].id]);
+  const quinta = await api("POST", "/notas-rotacao", { obraId: jogos[4].id, texto: "Quinta nota" }, estado.token);
+  assert.equal(quinta.status, 400);
+  assert.match(quinta.corpo.mensagem, /4/);
+
+  const emOutraCat = await api("POST", "/notas-rotacao", { obraId: livros[0].id, texto: "Ótimo livro" }, estado.token);
+  assert.equal(emOutraCat.status, 201);
+
+  const listaPublica = await api("GET", `/usuarios/${estado.eu}/notas-rotacao`);
+  assert.equal(listaPublica.status, 200);
+  assert.equal(listaPublica.corpo.length, 5);
+
+  const notaId = criada.corpo.id;
+  assert.equal((await api("PUT", `/notas-rotacao/${notaId}`, { texto: "sem login" })).status, 401);
+  assert.equal((await api("PUT", `/notas-rotacao/${notaId}`, { texto: "hack" }, estado.tokenAna)).status, 403);
+  assert.equal((await api("PUT", `/notas-rotacao/${notaId}`, { texto: "   " }, estado.token)).status, 400);
+  assert.equal((await api("PUT", `/notas-rotacao/${notaId}`, { texto: "b".repeat(201) }, estado.token)).status, 400);
+
+  const editada = await api("PUT", `/notas-rotacao/${notaId}`, { texto: "  Atualizado!  " }, estado.token);
+  assert.equal(editada.status, 200);
+  assert.equal(editada.corpo.texto, "Atualizado!");
+
+  assert.equal((await api("DELETE", `/notas-rotacao/${notaId}`)).status, 401);
+  assert.equal((await api("DELETE", `/notas-rotacao/${notaId}`, null, estado.tokenAna)).status, 403);
+  assert.equal((await api("DELETE", `/notas-rotacao/${notaId}`, null, estado.token)).status, 204);
+  assert.equal((await api("DELETE", `/notas-rotacao/${notaId}`, null, estado.token)).status, 404);
+
+  assert.equal((await api("DELETE", `/me/rotacao/${livros[0].id}`, null, estado.token)).status, 204);
+  const aposRemoverObra = await api("GET", `/usuarios/${estado.eu}/notas-rotacao`);
+  assert.ok(!aposRemoverObra.corpo.some((n) => n.obraId === livros[0].id));
+
+  for (const j of jogos.slice(0, 5)) {
+    await api("DELETE", `/me/rotacao/${j.id}`, null, estado.token);
+  }
+  assert.deepEqual((await api("GET", `/usuarios/${estado.eu}/notas-rotacao`)).corpo, []);
 });
 
 test("excluir obra e conta apagam os dados ligados a elas", async () => {
