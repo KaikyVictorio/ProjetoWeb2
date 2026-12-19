@@ -1,8 +1,8 @@
+
 import { Link } from "react-router-dom";
 
 import {
   Zap,
-  ChartNoAxesColumn,
   ArrowRight,
   Star,
   BookOpen,
@@ -15,8 +15,6 @@ import CoverArt from "./CoverArt";
 
 import { tempoRelativo } from "../homeUtils";
 import { useAuth } from "../../../context/AuthContext";
-import { useApi } from "../../../hooks/useApi";
-import { api } from "../../../api";
 
 const PAINEL = "rounded-2xl border border-[#e3e3e3] bg-white";
 
@@ -32,8 +30,6 @@ const TIPOS = {
   serie: { label: "Série", icon: Tv },
   jogo: { label: "Jogo", icon: Gamepad2 },
 };
-
-const CORES_PADRAO = ["#F8C93E", "#7DB7F0", "#E58B8B", "#9AD3A0"];
 
 function Estrelas({ nota = 0 }) {
   return (
@@ -60,7 +56,9 @@ function Estrelas({ nota = 0 }) {
 function IconeTipo({ tipo }) {
   const config = TIPOS[tipo?.toLowerCase()];
   if (!config) return null;
+
   const Icone = config.icon;
+
   return (
     <Icone
       size={14}
@@ -230,7 +228,9 @@ function AtividadeAmigos({ atividades = [], meuId }) {
     .filter((a) => {
       const data = new Date(a.em).getTime();
       return (
-        Number.isFinite(data) && agora - data >= 0 && agora - data <= limite
+        Number.isFinite(data) &&
+        agora - data >= 0 &&
+        agora - data <= limite
       );
     })
     .sort((a, b) => new Date(b.em).getTime() - new Date(a.em).getTime())
@@ -266,103 +266,17 @@ function AtividadeAmigos({ atividades = [], meuId }) {
   );
 }
 
-function Estatisticas({ estatisticas }) {
-  const dados = (
-    Array.isArray(estatisticas)
-      ? estatisticas
-      : Array.isArray(estatisticas?.categorias)
-        ? estatisticas.categorias
-        : []
-  ).map((e, i) => ({ ...e, cor: e.cor || CORES_PADRAO[i % CORES_PADRAO.length] }));
-
-  const totalAno = dados.reduce((soma, e) => soma + (Number(e.ano) || 0), 0);
-
-  return (
-    <section className={PAINEL}>
-      <header className="flex items-center gap-2 border-b border-[#ececec] px-4 py-3">
-        <ChartNoAxesColumn size={17} strokeWidth={2} />
-        <h3 className="font-menu text-base font-bold uppercase tracking-wide text-black">
-          Estatísticas
-        </h3>
-      </header>
-
-      <div className="p-4">
-        <div className="grid grid-cols-3 gap-2">
-          {dados.map((e) => (
-            <div
-              key={e.nome}
-              className="rounded border border-neutral-800 bg-white px-2 py-2 text-left text-black shadow-[2px_2px_0_0_#000]"
-              style={{ borderTopWidth: 7, borderTopColor: e.cor }}
-            >
-              <p className="font-menu text-2xl font-extrabold leading-none">
-                {e.total ?? 0}
-              </p>
-              <p className="mt-1 font-menu text-xs text-neutral-700">
-                {e.nome}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <div className="my-4 border-t-2 border-dashed border-neutral-400" />
-
-        <p className="flex items-baseline gap-2 text-left">
-          <span className="font-menu text-4xl font-extrabold leading-none text-black">
-            {totalAno}
-          </span>
-          <span className="font-menu text-sm text-neutral-700">
-            logs este ano
-          </span>
-        </p>
-
-        <div className="mt-4 flex h-5 overflow-hidden border-2 border-neutral-800">
-          {dados.map((e) => (
-            <div
-              key={e.nome}
-              title={`${e.ano ?? 0} ${e.nome}`}
-              style={{ flex: `${Number(e.ano) || 0} 0 0`, background: e.cor }}
-            />
-          ))}
-        </div>
-
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-menu text-xs text-neutral-700">
-          {dados.map((e) => (
-            <li key={e.nome} className="flex items-center gap-1.5">
-              <span
-                className="h-2.5 w-2.5 border border-black"
-                style={{ background: e.cor }}
-              />
-              {e.ano ?? 0} {e.nome}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-/* Busca as estatísticas do mesmo jeito que o Perfil.jsx: GET /usuarios/:id */
-function EstatisticasDoUsuario({ usuarioId }) {
-  const { dados } = useApi(
-    () => api.get(`/usuarios/${usuarioId}`),
-    [usuarioId]
-  );
-
-  const stats =
-    dados?.estatisticas ?? dados?.stats ?? dados?.usuario?.estatisticas ?? [];
-
-  return <Estatisticas estatisticas={stats} />;
-}
-
 function ConvitePerfil() {
   return (
     <section className={`${PAINEL} p-5 text-left`}>
       <p className="font-menu text-lg font-bold text-black">
         Faça parte da comunidade
       </p>
+
       <p className="mt-1 font-menu text-sm leading-relaxed text-neutral-600">
         Entre para registrar logs, montar sua wishlist e escrever reviews.
       </p>
+
       <Link
         to={ROTAS.login}
         className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#17171a] bg-[#F8C93E] px-4 py-2 font-menu text-sm font-semibold text-black shadow-[0_2px_0_#17171a]"
@@ -373,15 +287,22 @@ function ConvitePerfil() {
   );
 }
 
+
 export default function SidebarDireita({ atividadesAmigos = [] }) {
   const { usuario: me } = useAuth();
 
-  if (!me) return <ConvitePerfil />;
-
   return (
-    <div className="space-y-4">
-      <AtividadeAmigos atividades={atividadesAmigos} meuId={me.id} />
-      <EstatisticasDoUsuario usuarioId={me.id} />
-    </div>
+    <aside className="sticky top-6 self-start">
+      {!me ? (
+        <ConvitePerfil />
+      ) : (
+        <div className="space-y-4">
+          <AtividadeAmigos
+            atividades={atividadesAmigos}
+            meuId={me.id}
+          />
+        </div>
+      )}
+    </aside>
   );
 }

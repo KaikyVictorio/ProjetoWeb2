@@ -55,7 +55,7 @@ export default function Navbar() {
   return (
     <header>
       <nav className="relative bg-white p-2 text-[16px] font-bold uppercase text-black font-menu">
-        <div className="mx-auto grid w-full max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-4">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-4">
 
           {/* esquerda */}
           <div className="min-w-0 text-left">

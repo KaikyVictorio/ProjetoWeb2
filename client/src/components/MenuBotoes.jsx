@@ -1,9 +1,6 @@
 import { useOutletContext } from "react-router-dom";
-import {
-  NotebookPen
-} from "lucide-react";
-
 import { NavLink } from "react-router-dom";
+import BotaoNovoLog from "./BotaoNovoLog";
 
 const itens = (base) => [
   { to: base, label: "perfil", end: true },
@@ -22,10 +19,6 @@ export const base =
 const classe = ({ isActive }) =>
   `${base} ${isActive ? "bg-[#FDD35D]" : "bg-white"}`;
 
-const classeBotaoAcao =
-  "rounded-xl border border-slate-700 px-4 py-2 font-menu uppercase text-[14px] font-bold text-white tracking-wide " +
-  "bg-gray-700 shadow-[2px_1px_0_0_#554769] transition";
-
 // `base` é "/perfil" (meu perfil) ou "/usuarios/:id". O botão de novo log só aparece no meu perfil.
 export default function MenuBotoes({ base = "/perfil", onNovoLog }) {
   return (
@@ -38,14 +31,7 @@ export default function MenuBotoes({ base = "/perfil", onNovoLog }) {
         ))}
       </nav>
 
-      {onNovoLog && (
-        <button type="button" onClick={onNovoLog} className={classeBotaoAcao}>
-        <span className="flex items-center gap-2">
-            <NotebookPen size={19} strokeWidth={1.8} />
-            novo log
-          </span>
-        </button>
-      )}
+      {onNovoLog && <BotaoNovoLog onClick={onNovoLog} />}
     </div>
   );
 }

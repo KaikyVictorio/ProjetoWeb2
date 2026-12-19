@@ -86,10 +86,6 @@ export default function HomePage() {
     [wishlist],
   );
 
-  const abrirNovoLog = () => {
-    console.warn('[home] ligue o botão "Novo log" ao pop-up existente');
-  };
-
   const atividadesAmigos = [
     {
       id: 'atividade-1',
@@ -185,10 +181,7 @@ export default function HomePage() {
 
             {/* HERO: largura total da main + sidebar */}
             <section className="w-full min-w-0">
-              <Hero
-                hero={data.hero}
-                onNovoLog={abrirNovoLog}
-              />
+              <Hero />
             </section>
 
             {/* CONTEÚDO + SIDEBAR */}
@@ -235,7 +228,7 @@ export default function HomePage() {
               </main>
 
               {/* SIDEBAR: começa alinhada com Em Alta */}
-              <aside className="min-w-0 space-y-5 lg:sticky lg:top-24 lg:self-start">
+              <aside className="min-w-0 space-y-5 lg:top-24 lg:self-start items-start">
                 <SidebarDireita
                   me={data.me}
                   atividadesAmigos={atividadesAmigos}

@@ -23,16 +23,6 @@
 .hm-clamp-3 { -webkit-line-clamp: 3; }
 .hm-clamp-4 { -webkit-line-clamp: 4; }
 
-/* capas em leque do destaque principal */
-.hm-fan {
-  transform: rotate(var(--r, 0deg));
-  transition: transform 0.25s ease;
-}
-.hm-fan:hover {
-  transform: rotate(var(--r, 0deg)) translateY(-10px) scale(1.03);
-  z-index: 10 !important;
-}
-
 /* poster que "levanta" ao passar o mouse no card */
 .hm-poster {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -43,8 +33,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hm-fan, .hm-poster { transition: none; }
-  .hm-fan:hover, .hm-card:hover .hm-poster { transform: rotate(var(--r, 0deg)); }
+  .hm-poster { transition: none; }
+  .hm-card:hover .hm-poster { transform: none; }
 }
 
 
