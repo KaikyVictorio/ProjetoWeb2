@@ -1,7 +1,7 @@
 // Testa o serviço de wishlist isolado: o monólito é substituído por um servidor falso.
 // Rodar com: npm test
 process.env.NODE_ENV = "test";
-process.env.WISHLIST_DB_PATH = ":memory:";
+process.env.DATABASE_URL ||= "postgres://estante:estante@localhost:5432/wishlist";
 process.env.JWT_SECRET = "teste";
 process.env.INTERNAL_TOKEN = "interno-teste";
 
@@ -57,21 +57,25 @@ const legado = http.createServer((req, res) => {
 let servidor;
 let base;
 let app;
+let pool;
 const token = (id) => jwt.sign({ sub: id }, "teste");
 const interno = { "x-token-interno": "interno-teste" };
 
 before(async () => {
   await new Promise((ok) => legado.listen(0, ok));
   process.env.LEGADO_URL = `http://127.0.0.1:${legado.address().port}`;
+  ({ pool } = await import("../src/db.js"));
+  await pool.query("TRUNCATE wishlist, meta");
   ({ app } = await import("../src/index.js"));
   await new Promise((ok) => {
     servidor = app.listen(0, ok);
   });
   base = `http://127.0.0.1:${servidor.address().port}`;
 });
-after(() => {
-  servidor.close();
+after(async () => {
+  await new Promise((ok) => servidor.close(ok));
   legado.close();
+  await pool.end();
 });
 
 async function chamar(metodo, caminho, { tk, corpo, extra = {} } = {}) {

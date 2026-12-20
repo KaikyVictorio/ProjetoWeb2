@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - main
+      - develop
   pull_request:
     branches:
       - main
+      - develop
 
 jobs:
   client:
@@ -61,20 +63,36 @@ jobs:
       fail-fast: false
       matrix:
         service:
-          - services/favoritos
-          - services/social
-          - services/wishlist
+          - favoritos
+          - social
+          - wishlist
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: estante
+          POSTGRES_PASSWORD: estante_ci_password
+          POSTGRES_DB: ${{ matrix.service }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U estante -d ${{ matrix.service }}"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+          cache-dependency-path: services/${{ matrix.service }}/package-lock.json
       - run: npm ci
-        working-directory: ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
       - run: npm test
-        working-directory: ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        env:
+          DATABASE_URL: postgres://estante:estante_ci_password@localhost:5432/${{ matrix.service }}
 
   node-apps:
     runs-on: ubuntu-latest

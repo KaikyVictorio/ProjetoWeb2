@@ -30,26 +30,28 @@ app.post("/me/wishlist", exigirLogin, async (req, res) => {
   if (usuarios.length === 0) throw new ErroHttp(401, "Faça login para continuar.");
   if (obras.length === 0) throw new ErroHttp(404, "Obra não encontrada.");
 
-  db.prepare("INSERT OR IGNORE INTO wishlist (usuario_id, obra_id) VALUES (?, ?)").run(req.usuarioId, obras[0].id);
+  await db.query("INSERT INTO wishlist (usuario_id, obra_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
+    req.usuarioId,
+    obras[0].id,
+  ]);
   res.status(201).json({ obraId: obras[0].id });
 });
 
 // DELETE /me/wishlist/:obraId  (idempotente)
-app.delete("/me/wishlist/:obraId", exigirLogin, (req, res) => {
-  db.prepare("DELETE FROM wishlist WHERE usuario_id = ? AND obra_id = ?").run(
+app.delete("/me/wishlist/:obraId", exigirLogin, async (req, res) => {
+  await db.query("DELETE FROM wishlist WHERE usuario_id = $1 AND obra_id = $2", [
     req.usuarioId,
-    idParam(req.params.obraId, "Obra")
-  );
+    idParam(req.params.obraId, "Obra"),
+  ]);
   res.status(204).end();
 });
 
 // GET /usuarios/:id/wishlist  -> { livro: [], serie: [], jogo: [] }  (mais recentes primeiro)
 app.get("/usuarios/:id/wishlist", async (req, res) => {
   const id = idParam(req.params.id, "Usuário");
-  const ids = db
-    .prepare("SELECT obra_id FROM wishlist WHERE usuario_id = ? ORDER BY criado_em DESC, obra_id DESC")
-    .all(id)
-    .map((l) => l.obra_id);
+  const ids = (
+    await db.todos("SELECT obra_id FROM wishlist WHERE usuario_id = $1 ORDER BY criado_em DESC, obra_id DESC", [id])
+  ).map((l) => l.obra_id);
 
   const [usuarios, obras] = await Promise.all([buscarUsuarios([id]), buscarObras(ids)]);
   if (usuarios.length === 0) throw new ErroHttp(404, "Usuário não encontrado.");
@@ -67,35 +69,38 @@ app.get("/usuarios/:id/wishlist", async (req, res) => {
 // ---------- Rotas internas (só outros serviços, com x-token-interno) ----------
 
 // GET /interno/tem/:usuarioId/:obraId  -> usado pelo monólito na página da obra ("minha.wishlist")
-app.get("/interno/tem/:usuarioId/:obraId", somenteInterno, (req, res) => {
-  const linha = db
-    .prepare("SELECT 1 FROM wishlist WHERE usuario_id = ? AND obra_id = ?")
-    .get(idParam(req.params.usuarioId, "Usuário"), idParam(req.params.obraId, "Obra"));
+app.get("/interno/tem/:usuarioId/:obraId", somenteInterno, async (req, res) => {
+  const linha = await db.um("SELECT 1 FROM wishlist WHERE usuario_id = $1 AND obra_id = $2", [
+    idParam(req.params.usuarioId, "Usuário"),
+    idParam(req.params.obraId, "Obra"),
+  ]);
   res.json({ tem: Boolean(linha) });
 });
 
 // GET /interno/recentes/:usuarioId?limite=3  -> ids das últimas obras adicionadas
 // (usado pelo monólito na "fila" do resumo do perfil). Em empate de data, mantém a mesma ordem
 // que o monólito devolvia antes da separação (id da obra crescente).
-app.get("/interno/recentes/:usuarioId", somenteInterno, (req, res) => {
+app.get("/interno/recentes/:usuarioId", somenteInterno, async (req, res) => {
   const usuario = idParam(req.params.usuarioId, "Usuário");
   const limite = Math.min(Math.max(Number(req.query.limite) || 3, 1), 50);
-  const ids = db
-    .prepare("SELECT obra_id FROM wishlist WHERE usuario_id = ? ORDER BY criado_em DESC, obra_id LIMIT ?")
-    .all(usuario, limite)
-    .map((l) => l.obra_id);
+  const ids = (
+    await db.todos("SELECT obra_id FROM wishlist WHERE usuario_id = $1 ORDER BY criado_em DESC, obra_id LIMIT $2", [
+      usuario,
+      limite,
+    ])
+  ).map((l) => l.obra_id);
   res.json({ obraIds: ids });
 });
 
 // DELETE /interno/usuarios/:id  -> o monólito avisa que a conta foi apagada
-app.delete("/interno/usuarios/:id", somenteInterno, (req, res) => {
-  db.prepare("DELETE FROM wishlist WHERE usuario_id = ?").run(idParam(req.params.id, "Usuário"));
+app.delete("/interno/usuarios/:id", somenteInterno, async (req, res) => {
+  await db.query("DELETE FROM wishlist WHERE usuario_id = $1", [idParam(req.params.id, "Usuário")]);
   res.status(204).end();
 });
 
 // DELETE /interno/obras/:id  -> o monólito avisa que a obra foi apagada
-app.delete("/interno/obras/:id", somenteInterno, (req, res) => {
-  db.prepare("DELETE FROM wishlist WHERE obra_id = ?").run(idParam(req.params.id, "Obra"));
+app.delete("/interno/obras/:id", somenteInterno, async (req, res) => {
+  await db.query("DELETE FROM wishlist WHERE obra_id = $1", [idParam(req.params.id, "Obra")]);
   res.status(204).end();
 });
 
