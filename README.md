@@ -1,11 +1,14 @@
-# ProjetoWeb2
-<img width="1897" height="861" alt="image" src="https://github.com/user-attachments/assets/b94fc523-2cd6-42d9-b4fc-1e88d46ec9e1" />
+# Estante Virtual
+<img width="500" height="230" alt="image" src="https://github.com/user-attachments/assets/3ec5fd0d-1232-46f5-8e8e-47628df68d23" />
+<img width="500" height="230" alt="image" src="https://github.com/user-attachments/assets/b94fc523-2cd6-42d9-b4fc-1e88d46ec9e1" />
 
-Sistema web de plataforma social pensada para comunidade geek, onde o usuário consegue registrar e compartilhar o que leu, assistiu e jogou, tudo no mesmo lugar. Inspirada no Letterboxd, mas com foco em livros, séries e jogos invés de filmes. <br> Cada usuário monta seu perfil, loga obras, escreve reviews, visualiza reviews de outros usuários, mantém favoritos e uma wishlist, e descobre outros usuários pela busca e pelas reviews
+Projeto para disciplina de Desenvolvimento Web 2. <br>
+Sistema web de plataforma social pensada para comunidade geek, onde o usuário consegue registrar e compartilhar o que leu, assistiu e jogou, tudo no mesmo lugar. Inspirada no Letterboxd, mas com foco em livros, séries e jogos invés de filmes. <br> 
+Cada usuário monta seu perfil, loga obras, escreve reviews, visualiza reviews de outros usuários, mantém favoritos e uma wishlist, e descobre outros usuários pela busca e pelas reviews
 
 ## Tecnologias
 Front-end: React, React Router, Tailwind CSS <br>
-Back-end: Node.js 22, Express, SQLite (`node:sqlite`, sem dependência nativa), JWT <br>
+Back-end: Node.js 22, Express, PostgreSQL, JWT <br>
 Infraestrutura: Docker
 
 ## Como executar
