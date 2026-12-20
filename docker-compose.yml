@@ -30,9 +30,22 @@ services:
     env_file:
       - path: ./services/catalogo/.env
         required: false
+    environment:
+      - REDIS_URL=redis://redis:6379
     volumes:
       - ./services/catalogo:/app
       - /app/node_modules
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   db:
     image: postgres:16-alpine
@@ -65,6 +78,7 @@ services:
       - SOCIAL_URL=http://social:4002
       - FAVORITOS_URL=http://favoritos:4003
       - WISHLIST_URL=http://wishlist:4004
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
       - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
       - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
     volumes:

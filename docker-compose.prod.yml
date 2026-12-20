@@ -1,0 +1,80 @@
+# Produção (EC2): imagens prontas do GHCR + bancos no RDS (um banco por serviço).
+# Copiado para ~/estante/docker-compose.yml pelo cd.yml. Ao lado dele fica o arquivo .env (não versionado):
+#   GHCR_OWNER, IMAGE_TAG, JWT_SECRET, INTERNAL_TOKEN (>= 16 caracteres, diferentes do padrão de dev)
+#   RDS_HOST, RDS_USER, RDS_PASSWORD
+x-servico: &servico
+  restart: unless-stopped
+  environment: &env-comum
+    NODE_ENV: production
+    JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+    INTERNAL_TOKEN: ${INTERNAL_TOKEN:?defina INTERNAL_TOKEN}
+
+services:
+  client:
+    image: ghcr.io/${GHCR_OWNER}/projetoweb2-client:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on: [gateway]
+
+  gateway:
+    <<: *servico
+    image: ghcr.io/${GHCR_OWNER}/projetoweb2-gateway:${IMAGE_TAG:-latest}
+    environment:
+      CATALOGO_URL: http://catalogo:4001
+      SOCIAL_URL: http://social:4002
+      FAVORITOS_URL: http://favoritos:4003
+      WISHLIST_URL: http://wishlist:4004
+      LEGADO_URL: http://server:3001
+    depends_on: [catalogo, social, favoritos, wishlist, server]
+
+  server:
+    <<: *servico
+    image: ghcr.io/${GHCR_OWNER}/projetoweb2-server:${IMAGE_TAG:-latest}
+    environment:
+      <<: *env-comum
+      DATABASE_URL: postgres://${RDS_USER}:${RDS_PASSWORD}@${RDS_HOST}:5432/estante?sslmode=require&uselibpqcompat=true
+      SOCIAL_URL: http://social:4002
+      FAVORITOS_URL: http://favoritos:4003
+      WISHLIST_URL: http://wishlist:4004
+      SEED: "false"
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+
+  catalogo:
+    <<: *servico
+    image: ghcr.io/${GHCR_OWNER}/projetoweb2-catalogo:${IMAGE_TAG:-latest}
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on: [redis]
+
+  social:
+    <<: *servico
+    image: ghcr.io/${GHCR_OWNER}/projetoweb2-social:${IMAGE_TAG:-latest}
+    environment:
+      <<: *env-comum
+      PORT: "4002"
+      LEGADO_URL: http://server:3001
+      DATABASE_URL: postgres://${RDS_USER}:${RDS_PASSWORD}@${RDS_HOST}:5432/social?sslmode=require&uselibpqcompat=true
+
+  favoritos:
+    <<: *servico
+    image: ghcr.io/${GHCR_OWNER}/projetoweb2-favoritos:${IMAGE_TAG:-latest}
+    environment:
+      <<: *env-comum
+      PORT: "4003"
+      LEGADO_URL: http://server:3001
+      DATABASE_URL: postgres://${RDS_USER}:${RDS_PASSWORD}@${RDS_HOST}:5432/favoritos?sslmode=require&uselibpqcompat=true
+
+  wishlist:
+    <<: *servico
+    image: ghcr.io/${GHCR_OWNER}/projetoweb2-wishlist:${IMAGE_TAG:-latest}
+    environment:
+      <<: *env-comum
+      PORT: "4004"
+      LEGADO_URL: http://server:3001
+      DATABASE_URL: postgres://${RDS_USER}:${RDS_PASSWORD}@${RDS_HOST}:5432/wishlist?sslmode=require&uselibpqcompat=true
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]

@@ -69,6 +69,7 @@ async function obterDestaquesSeries() {
 
 export default {
   categoria: "serie",
+  nome: "tvmaze",
 
   disponivel: () => true,
 

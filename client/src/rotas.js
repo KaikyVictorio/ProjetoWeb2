@@ -5,4 +5,5 @@ export const ROTAS = {
   cadastro: "/cadastro",
   esqueciSenha: "/recuperar-senha",
   termos: "/termos-de-uso",
+  admin: "/admin",
 };

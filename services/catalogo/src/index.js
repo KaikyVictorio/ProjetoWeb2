@@ -1,65 +1,17 @@
-
-import express from "express";
+import { criarApp } from "./app.js";
+import { criarCacheRedis } from "./cache.js";
 
 import openlibrary from "./providers/openlibrary.js";
+import jikan from "./providers/jikan.js";
 import freetogame from "./providers/freetogame.js";
 import tvmaze from "./providers/tvmaze.js";
 
-const app = express();
-
 const PORT = process.env.PORT || 4001;
+const TTL = Number(process.env.CACHE_TTL_SEGUNDOS) || 600;
 
-const provedores = [openlibrary, tvmaze, freetogame];
-
-app.get("/health", (_req, res) => {
-  res.json({
-    servico: "catalogo",
-    status: "ok",
-    fontes: Object.fromEntries(
-      provedores.map((p) => [p.categoria, p.disponivel()])
-    ),
-  });
-});
-
-// GET /obras?q=&categoria=
-app.get("/obras", async (req, res) => {
-  const q = String(req.query.q ?? "").trim();
-  const categoria = req.query.categoria;
-
-  if (q.length < 2) {
-    return res.json([]);
-  }
-
-  const alvo = provedores.filter(
-    (p) => p.disponivel() && (!categoria || p.categoria === categoria)
-  );
-
-  const resultados = await Promise.allSettled(
-    alvo.map((p) => p.buscar(q))
-  );
-
-  const obras = [];
-  let falhas = 0;
-
-  resultados.forEach((r, i) => {
-    if (r.status === "fulfilled") {
-      obras.push(...r.value);
-    } else {
-      falhas++;
-
-      console.error(
-        `[catalogo] falha em ${alvo[i].categoria}: ${r.reason.message}`
-      );
-    }
-  });
-
-  if (alvo.length > 0 && falhas === alvo.length) {
-    return res.status(502).json({
-      erro: "fontes externas indisponíveis",
-    });
-  }
-
-  res.json(obras);
+const app = criarApp({
+  provedores: [openlibrary, jikan, tvmaze, freetogame],
+  cache: criarCacheRedis(process.env.REDIS_URL, { ttlSegundos: TTL }),
 });
 
 // GET /destaques?tipo=livro|serie|jogo&limite=N

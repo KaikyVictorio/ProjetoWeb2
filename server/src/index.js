@@ -11,6 +11,8 @@ import meRouter from "./routes/me.js";
 import notasRotacaoRouter from "./routes/notasRotacao.js";
 import internoRouter from "./routes/interno.js";
 import { DIR_UPLOADS } from "./routes/usuarios.js";
+import adminRouter from "./routes/admin.js";
+import { iniciarLimpeza } from "./limpeza.js";
 
 export const app = express();
 
@@ -27,6 +29,7 @@ app.use("/api/listas", listasRouter);
 app.use("/api/me", meRouter);
 app.use("/api/notas-rotacao", notasRotacaoRouter);
 app.use("/api/interno", internoRouter);
+app.use("/api/admin", adminRouter);
 
 app.use("/api/uploads", express.static(DIR_UPLOADS, { maxAge: "7d" }));
 
@@ -45,5 +48,6 @@ if (process.env.SEED !== "false") await popularSeVazio();
 
 const PORT = process.env.PORT || 3001;
 if (process.env.NODE_ENV !== "test") {
+  iniciarLimpeza();
   app.listen(PORT, "0.0.0.0", () => console.log(`Server rodando na porta ${PORT}`));
 }

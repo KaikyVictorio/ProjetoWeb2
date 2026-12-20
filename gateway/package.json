@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
   "dev": "node --watch src/index.js",
-  "start": "node src/index.js"
+  "start": "node src/index.js",
+  "test": "node --test test/gateway.test.js"
   },
   "keywords": [],
   "author": "",
