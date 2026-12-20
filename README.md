@@ -1,6 +1,5 @@
 # ProjetoWeb2
-<img width="1890" height="860" alt="image" src="https://github.com/user-attachments/assets/53782299-5213-4f56-ba57-b8f4e898d168" />
-
+<img width="1897" height="861" alt="image" src="https://github.com/user-attachments/assets/b94fc523-2cd6-42d9-b4fc-1e88d46ec9e1" />
 
 Sistema web de plataforma social pensada para comunidade geek, onde o usuário consegue registrar e compartilhar o que leu, assistiu e jogou, tudo no mesmo lugar. Inspirada no Letterboxd, mas com foco em livros, séries e jogos invés de filmes. <br> Cada usuário monta seu perfil, loga obras, escreve reviews, visualiza reviews de outros usuários, mantém favoritos e uma wishlist, e descobre outros usuários pela busca e pelas reviews
 
