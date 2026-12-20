@@ -20,6 +20,9 @@ async function listaJson(l, { completa = false, executor = db } = {}) {
     executor.um("SELECT * FROM usuarios WHERE id = $1", [l.usuario_id]),
     obrasDaLista(l.id, executor),
   ]);
+  const previa = completa
+    ? obras
+    : [...obras.filter((o) => Boolean(o.imagem)), ...obras.filter((o) => !o.imagem)].slice(0, 5);
   return {
     id: l.id,
     titulo: l.titulo,
@@ -27,7 +30,7 @@ async function listaJson(l, { completa = false, executor = db } = {}) {
     criadoEm: l.criado_em,
     autor: usuarioBasico(autor),
     total: obras.length,
-    obras: completa ? obras : obras.slice(0, 5),
+    obras: previa,
     obraIds: obras.map((o) => o.id),
   };
 }
@@ -36,7 +39,12 @@ async function dadosDaLista(body) {
   const titulo = texto(body.titulo, 80);
   if (!titulo) throw new ErroHttp(400, "Informe o nome da lista.");
 
-  const ids = Array.isArray(body.obraIds) ? body.obraIds.map(Number) : [];
+  const brutos = Array.isArray(body.obraIds) ? body.obraIds : [];
+  if (brutos.some((id) => typeof id === "string" && id.includes(":"))) {
+    throw new ErroHttp(400, "Importe as obras externas antes de salvar a lista.");
+  }
+
+  const ids = brutos.map(Number);
   const unicos = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
   const existentes = unicos.length
     ? new Set(

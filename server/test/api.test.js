@@ -235,6 +235,59 @@ test("listas: CRUD e permissão", async () => {
   assert.equal((await api("GET", `/listas/${estado.lista}`)).status, 404);
 });
 
+test("listas: múltiplas obras, edição de descrição, prévia com capa e bloqueio de id externo", async () => {
+  const todas = (await api("GET", "/obras?limite=50")).corpo;
+  const semCapa = todas.find((o) => !o.imagem);
+  const comCapa = todas.filter((o) => o.imagem).slice(0, 3);
+  assert.ok(semCapa && comCapa.length === 3);
+
+  assert.equal(
+    (await api("POST", "/listas", { titulo: "Externa", obraIds: ["ol:OL123W"] }, estado.token)).status,
+    400
+  );
+
+  const criada = await api("POST", "/listas", {
+    titulo: "Várias obras",
+    descricao: "Descrição inicial com acentuação: café, ação.",
+    obraIds: [semCapa.id, comCapa[0].id, comCapa[1].id],
+  }, estado.token);
+  assert.equal(criada.status, 201);
+  assert.equal(criada.corpo.total, 3);
+  assert.deepEqual(criada.corpo.obraIds, [semCapa.id, comCapa[0].id, comCapa[1].id]);
+
+  const listagem = await api("GET", `/listas?usuario=${estado.eu}`);
+  const card = listagem.corpo.find((l) => l.id === criada.corpo.id);
+  assert.equal(card.total, 3);
+  assert.ok(card.obras[0].imagem);
+  assert.ok(card.obras[1].imagem);
+
+  const editada = await api("PUT", `/listas/${criada.corpo.id}`, {
+    titulo: "Várias obras",
+    descricao: "Descrição editada: coração & maçã!",
+    obraIds: [semCapa.id, comCapa[0].id, comCapa[1].id, comCapa[2].id],
+  }, estado.token);
+  assert.equal(editada.status, 200);
+  assert.equal(editada.corpo.total, 4);
+  assert.equal(editada.corpo.descricao, "Descrição editada: coração & maçã!");
+  assert.deepEqual(editada.corpo.obraIds, [semCapa.id, comCapa[0].id, comCapa[1].id, comCapa[2].id]);
+
+  const limpa = await api("PUT", `/listas/${criada.corpo.id}`, {
+    titulo: "Várias obras",
+    descricao: "   ",
+    obraIds: editada.corpo.obraIds,
+  }, estado.token);
+  assert.equal(limpa.status, 200);
+  assert.equal(limpa.corpo.descricao, "");
+  assert.equal(limpa.corpo.total, 4);
+
+  const relida = await api("GET", `/listas/${criada.corpo.id}`);
+  assert.equal(relida.status, 200);
+  assert.equal(relida.corpo.total, 4);
+  assert.equal(relida.corpo.descricao, "");
+
+  await api("DELETE", `/listas/${criada.corpo.id}`, null, estado.token);
+});
+
 test("usuários: busca, perfil, ids, editar e resumo da Ana", async () => {
   const busca = await api("GET", "/usuarios?q=souza");
   assert.equal(busca.corpo.length, 1);

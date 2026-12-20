@@ -16,7 +16,16 @@ function Previa({ obras }) {
         const o = obras[i];
         return (
           <div key={i} className="h-[72px] w-12 overflow-hidden bg-neutral-200">
-            {o?.imagem && <img src={o.imagem} alt="" className="h-full w-full object-cover" />}
+            {o?.imagem && (
+              <img
+                src={o.imagem}
+                alt=""
+                className="h-full w-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
+            )}
           </div>
         );
       })}

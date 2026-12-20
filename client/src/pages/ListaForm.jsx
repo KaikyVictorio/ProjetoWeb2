@@ -28,8 +28,15 @@ function Formulario({ lista }) {
   const [erro, setErro] = useState("");
 
   const { resultados: encontrados } = useBuscaObras(busca, { limite: 15 });
-  const ids = escolhidas.map((o) => o.id);
-  const resultados = encontrados.filter((o) => !ids.includes(o.id));
+  const ids = escolhidas.map((o) => String(o.id));
+  const chavesExternas = new Set(
+    escolhidas
+      .filter((o) => o.fonte && o.id_externo)
+      .map((o) => `${o.fonte}:${o.id_externo}`)
+  );
+  const resultados = encontrados.filter(
+    (o) => !ids.includes(String(o.id)) && !chavesExternas.has(String(o.id))
+  );
   const mostrarResultados = busca.trim() && !selecionada;
 
   function digitar(e) {
@@ -44,7 +51,11 @@ function Formulario({ lista }) {
 
   function adicionar() {
     if (!selecionada) return;
-    setEscolhidas((atual) => [selecionada, ...atual]);
+    setEscolhidas((atual) =>
+      atual.some((o) => String(o.id) === String(selecionada.id))
+        ? atual
+        : [selecionada, ...atual]
+    );
     setSelecionada(null);
     setBusca("");
   }
@@ -55,16 +66,26 @@ function Formulario({ lista }) {
 
   async function salvar(e) {
     e.preventDefault();
-    if (!titulo.trim()) return;
-    if (ids.length === 0) {
+    if (!titulo.trim()) {
+      setErro("Informe o nome da lista.");
+      return;
+    }
+    if (escolhidas.length === 0) {
       setErro("Adicione pelo menos 1 obra à lista.");
       return;
     }
 
-    const dados = { titulo: titulo.trim(), descricao: descricao.trim(), obraIds: ids };
     setErro("");
     setSalvando(true);
     try {
+      const resolvidas = await Promise.all(
+        escolhidas.map((o) =>
+          String(o.id).includes(":") ? api.post("/obras/importar", o) : Promise.resolve(o)
+        )
+      );
+      const obraIds = [...new Set(resolvidas.map((o) => Number(o.id)))];
+      const dados = { titulo: titulo.trim(), descricao: descricao.trim(), obraIds };
+
       if (editando) {
         await api.put(`/listas/${lista.id}`, dados);
         navigate(`/listas/${lista.id}`);
@@ -173,7 +194,16 @@ function Formulario({ lista }) {
                 {escolhidas.map((o) => (
                   <li key={o.id} className="flex items-center gap-3 py-2">
                     <div className="h-[60px] w-10 shrink-0 overflow-hidden border border-neutral-700 bg-neutral-300">
-                      {o.imagem && <img src={o.imagem} alt="" className="h-full w-full object-cover" />}
+                      {o.imagem && (
+                        <img
+                          src={o.imagem}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                      )}
                     </div>
 
                     <p className="min-w-0 flex-1 font-mono text-sm">
