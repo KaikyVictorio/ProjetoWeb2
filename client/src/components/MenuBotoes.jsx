@@ -1,5 +1,3 @@
-import { useOutletContext } from "react-router-dom";
-
 import { NavLink } from "react-router-dom";
 
 import BotaoNovoLog from "./BotaoNovoLog";
