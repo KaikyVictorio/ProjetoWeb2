@@ -217,8 +217,59 @@ router.get("/:id", loginOpcional, async (req, res) => {
   res.json({ ...publico, seguidores, seguindo, euSigo });
 });
 
-// Seguir, deixar de seguir e listar seguidores/seguindo agora são do serviço social
-// (services/social). O gateway encaminha /api/usuarios/:id/{seguir,seguidores,seguindo} para ele.
+// POST/DELETE /api/usuarios/:id/seguir e GET /api/usuarios/:id/{seguidores,seguindo}
+// (atendidos diretamente no PostgreSQL enquanto services/social estiver desativado)
+router.post("/:id/seguir", exigirLogin, async (req, res) => {
+  const alvo = await usuarioOuErro(idParam(req.params.id));
+  if (alvo.id === req.usuario.id) throw new ErroHttp(400, "Você não pode seguir a si mesmo.");
+  await db.query(
+    "INSERT INTO seguidores (seguidor_id, seguido_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    [req.usuario.id, alvo.id]
+  );
+  res.status(204).end();
+});
+
+router.delete("/:id/seguir", exigirLogin, async (req, res) => {
+  await db.query(
+    "DELETE FROM seguidores WHERE seguidor_id = $1 AND seguido_id = $2",
+    [req.usuario.id, idParam(req.params.id)]
+  );
+  res.status(204).end();
+});
+
+async function listarConexoes(req, res, { filtro, outro }) {
+  const usuario = await usuarioOuErro(idParam(req.params.id));
+  const { limite, offset } = paginacao(req.query, 100, 100);
+
+  const linhas = await db.todos(
+    `SELECT u.* FROM seguidores s
+     JOIN usuarios u ON u.id = s.${outro}
+     WHERE s.${filtro} = $1
+     ORDER BY LOWER(u.nome), u.id
+     LIMIT $2 OFFSET $3`,
+    [usuario.id, limite, offset]
+  );
+
+  let euSigo = new Set();
+  if (req.usuario && linhas.length) {
+    const ids = linhas.map((u) => u.id);
+    const meus = await db.todos(
+      "SELECT seguido_id FROM seguidores WHERE seguidor_id = $1 AND seguido_id = ANY($2::int[])",
+      [req.usuario.id, ids]
+    );
+    euSigo = new Set(meus.map((l) => l.seguido_id));
+  }
+
+  res.json(linhas.map((u) => ({ ...usuarioBasico(u), euSigo: euSigo.has(u.id) })));
+}
+
+router.get("/:id/seguidores", loginOpcional, (req, res) =>
+  listarConexoes(req, res, { filtro: "seguido_id", outro: "seguidor_id" })
+);
+
+router.get("/:id/seguindo", loginOpcional, (req, res) =>
+  listarConexoes(req, res, { filtro: "seguidor_id", outro: "seguido_id" })
+);
 
 // GET /api/usuarios/:id/resumo  (início do perfil: rotação, atividade, estatísticas, fila)
 router.get("/:id/resumo", async (req, res) => {
@@ -310,8 +361,33 @@ router.get("/:id/acervo", async (req, res) => {
   res.json(linhas.map(obraResumo));
 });
 
-// Favoritos e wishlist (GET /api/usuarios/:id/favoritos e /wishlist) agora são dos serviços
-// services/favoritos e services/wishlist. O gateway encaminha essas rotas para eles.
+function agruparObras(linhas) {
+  const grupos = { livro: [], serie: [], jogo: [] };
+  for (const o of linhas) grupos[o.categoria]?.push(obraResumo(o));
+  return grupos;
+}
+
+// GET /api/usuarios/:id/favoritos  -> { livro: [], serie: [], jogo: [] }
+router.get("/:id/favoritos", async (req, res) => {
+  const usuario = await usuarioOuErro(idParam(req.params.id));
+  const linhas = await db.todos(
+    `SELECT o.* FROM favoritos f JOIN obras o ON o.id = f.obra_id
+     WHERE f.usuario_id = $1 ORDER BY f.criado_em, o.id`,
+    [usuario.id]
+  );
+  res.json(agruparObras(linhas));
+});
+
+// GET /api/usuarios/:id/wishlist  -> { livro: [], serie: [], jogo: [] }
+router.get("/:id/wishlist", async (req, res) => {
+  const usuario = await usuarioOuErro(idParam(req.params.id));
+  const linhas = await db.todos(
+    `SELECT o.* FROM wishlist w JOIN obras o ON o.id = w.obra_id
+     WHERE w.usuario_id = $1 ORDER BY w.criado_em DESC, o.id DESC`,
+    [usuario.id]
+  );
+  res.json(agruparObras(linhas));
+});
 
 export const DIR_UPLOADS = path.resolve("uploads");
 fs.mkdirSync(DIR_UPLOADS, { recursive: true });

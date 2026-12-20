@@ -7,18 +7,19 @@ services:
       - "3000:3000"
     environment:
       - CATALOGO_URL=http://catalogo:4001
-      - SOCIAL_URL=http://social:4002
-      - FAVORITOS_URL=http://favoritos:4003
-      - WISHLIST_URL=http://wishlist:4004
+      # Desativados temporariamente (rotas encaminhadas ao server PostgreSQL):
+      # - SOCIAL_URL=http://social:4002
+      # - FAVORITOS_URL=http://favoritos:4003
+      # - WISHLIST_URL=http://wishlist:4004
       - LEGADO_URL=http://server:3001
     volumes:
       - ./gateway:/app
       - /app/node_modules
     depends_on:
       - catalogo
-      - social
-      - favoritos
-      - wishlist
+      # - social
+      # - favoritos
+      # - wishlist
       - server
 
   catalogo:
@@ -75,9 +76,10 @@ services:
         required: false
     environment:
       - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/${POSTGRES_DB:-estante}
-      - SOCIAL_URL=http://social:4002
-      - FAVORITOS_URL=http://favoritos:4003
-      - WISHLIST_URL=http://wishlist:4004
+      # Desativados temporariamente (server consulta o PostgreSQL diretamente):
+      # - SOCIAL_URL=http://social:4002
+      # - FAVORITOS_URL=http://favoritos:4003
+      # - WISHLIST_URL=http://wishlist:4004
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
       - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
       - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
@@ -89,62 +91,63 @@ services:
       db:
         condition: service_healthy
 
-  social:
-    build:
-      context: ./services/social
-      target: dev
-    ports:
-      - "4002:4002"
-    environment:
-      - PORT=4002
-      - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/social
-      - LEGADO_URL=http://server:3001
-      - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
-      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
-    volumes:
-      - ./services/social:/app
-      - /app/node_modules
-    depends_on:
-      db:
-        condition: service_healthy
-
-  favoritos:
-    build:
-      context: ./services/favoritos
-      target: dev
-    ports:
-      - "4003:4003"
-    environment:
-      - PORT=4003
-      - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/favoritos
-      - LEGADO_URL=http://server:3001
-      - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
-      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
-    volumes:
-      - ./services/favoritos:/app
-      - /app/node_modules
-    depends_on:
-      db:
-        condition: service_healthy
-
-  wishlist:
-    build:
-      context: ./services/wishlist
-      target: dev
-    ports:
-      - "4004:4004"
-    environment:
-      - PORT=4004
-      - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/wishlist
-      - LEGADO_URL=http://server:3001
-      - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
-      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
-    volumes:
-      - ./services/wishlist:/app
-      - /app/node_modules
-    depends_on:
-      db:
-        condition: service_healthy
+  # Serviços do colega temporariamente desativados (bancos separados ausentes / node_modules desatualizado):
+  # social:
+  #   build:
+  #     context: ./services/social
+  #     target: dev
+  #   ports:
+  #     - "4002:4002"
+  #   environment:
+  #     - PORT=4002
+  #     - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/social
+  #     - LEGADO_URL=http://server:3001
+  #     - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
+  #     - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
+  #   volumes:
+  #     - ./services/social:/app
+  #     - /app/node_modules
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #
+  # favoritos:
+  #   build:
+  #     context: ./services/favoritos
+  #     target: dev
+  #   ports:
+  #     - "4003:4003"
+  #   environment:
+  #     - PORT=4003
+  #     - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/favoritos
+  #     - LEGADO_URL=http://server:3001
+  #     - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
+  #     - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
+  #   volumes:
+  #     - ./services/favoritos:/app
+  #     - /app/node_modules
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #
+  # wishlist:
+  #   build:
+  #     context: ./services/wishlist
+  #     target: dev
+  #   ports:
+  #     - "4004:4004"
+  #   environment:
+  #     - PORT=4004
+  #     - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/wishlist
+  #     - LEGADO_URL=http://server:3001
+  #     - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
+  #     - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
+  #   volumes:
+  #     - ./services/wishlist:/app
+  #     - /app/node_modules
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
 
   client:
     build:

@@ -37,6 +37,11 @@ export function criarGateway({ CATALOGO_URL, SOCIAL_URL, FAVORITOS_URL, WISHLIST
     })
   );
 
+  // Enquanto os microsserviços social, favoritos e wishlist estiverem desativados,
+  // /api/usuarios/:id/{seguir,seguidores,seguindo}, /api/me/{favoritos,wishlist}
+  // e /api/usuarios/:id/{favoritos,wishlist} caem no proxy de /api -> LEGADO_URL (server).
+  // (Os blocos abaixo foram preservados comentados para reativação futura.)
+  /*
   // /api/usuarios/:id/{seguir,seguidores,seguindo} -> serviço social (sem o prefixo /api)
   const ROTAS_SOCIAL = /^\/api\/usuarios\/[^/]+\/(seguir|seguidores|seguindo)\/?$/;
   app.use(
@@ -72,6 +77,7 @@ export function criarGateway({ CATALOGO_URL, SOCIAL_URL, FAVORITOS_URL, WISHLIST
       pathRewrite: { "^/api": "" },
     })
   );
+  */
 
   // o resto de /api/* -> server legado
   app.use(

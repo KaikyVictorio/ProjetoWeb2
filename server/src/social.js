@@ -1,42 +1,23 @@
-// Cliente do microsserviço de seguidores (services/social).
-// Se ele estiver fora do ar, o monólito continua funcionando: o perfil abre com contadores zerados.
-const url = () => process.env.SOCIAL_URL || "http://localhost:4002";
-import { INTERNAL_TOKEN } from "./config.js";
-import { agendarLimpeza } from "./limpeza.js";
-const token = INTERNAL_TOKEN;
-
-async function chamar(caminho, opcoes = {}) {
-  const resposta = await fetch(`${url()}${caminho}`, {
-    ...opcoes,
-    headers: { "x-token-interno": token() },
-    signal: AbortSignal.timeout(2000),
-  });
-  if (!resposta.ok && resposta.status !== 204) throw new Error(`HTTP ${resposta.status}`);
-  return resposta.status === 204 ? null : resposta.json();
-}
+// Acesso direto à tabela seguidores no PostgreSQL enquanto services/social estiver desativado.
+import { db } from "./db.js";
 
 export async function contagens(usuarioId, visitanteId) {
-  try {
-    const viewer = visitanteId ? `?viewer=${visitanteId}` : "";
-    return await chamar(`/interno/contagem/${usuarioId}${viewer}`);
-  } catch (erro) {
-    console.warn(`[social] indisponível, usando contadores zerados: ${erro.message}`);
-    return { seguidores: 0, seguindo: 0, euSigo: false };
-  }
+  const [seg, sgd, eu] = await Promise.all([
+    db.um("SELECT COUNT(*)::int AS n FROM seguidores WHERE seguido_id = $1", [usuarioId]),
+    db.um("SELECT COUNT(*)::int AS n FROM seguidores WHERE seguidor_id = $1", [usuarioId]),
+    visitanteId
+      ? db.um("SELECT 1 FROM seguidores WHERE seguidor_id = $1 AND seguido_id = $2", [visitanteId, usuarioId])
+      : Promise.resolve(null),
+  ]);
+  return { seguidores: seg.n, seguindo: sgd.n, euSigo: Boolean(eu) };
 }
 
-// IDs dos usuários seguidos (retorna null se o serviço social estiver fora do ar)
 export async function seguindoIds(usuarioId) {
-  try {
-    const { ids } = await chamar(`/interno/seguindo-ids/${usuarioId}`);
-    return Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : null;
-  } catch (erro) {
-    console.warn(`[social] indisponível ao listar seguindo: ${erro.message}`);
-    return null;
-  }
+  const linhas = await db.todos("SELECT seguido_id AS id FROM seguidores WHERE seguidor_id = $1", [usuarioId]);
+  return linhas.map((l) => l.id);
 }
 
-// Conta apagada: o aviso entra na fila durável e é reenviado se o serviço estiver fora do ar
-export function removerUsuario(usuarioId) {
-  return agendarLimpeza("social", `/interno/usuarios/${usuarioId}`);
+// ON DELETE CASCADE no PostgreSQL já remove os registros de seguidores.
+export function removerUsuario() {
+  return Promise.resolve();
 }
