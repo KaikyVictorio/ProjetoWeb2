@@ -1,19 +1,52 @@
-import { DatabaseSync } from "node:sqlite";
-import fs from "node:fs";
-import path from "node:path";
+import pg from "pg";
+
+const { Pool } = pg;
+
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL não definida.");
+}
 
 // Banco PRÓPRIO do serviço: nenhum outro serviço lê ou escreve aqui.
-const caminho = process.env.SOCIAL_DB_PATH || path.resolve("data/social.db");
-if (caminho !== ":memory:") fs.mkdirSync(path.dirname(caminho), { recursive: true });
+export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-export const db = new DatabaseSync(caminho);
+function criarExecutor(alvo) {
+  return {
+    query: (sql, params = []) => alvo.query(sql, params),
+    async um(sql, params = []) {
+      const { rows } = await alvo.query(sql, params);
+      return rows[0] ?? null;
+    },
+    async todos(sql, params = []) {
+      const { rows } = await alvo.query(sql, params);
+      return rows;
+    },
+  };
+}
 
-// Sem FOREIGN KEY de propósito: os usuários moram em outro serviço.
-db.exec(`
+export const db = criarExecutor(pool);
+
+export async function transacao(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const resultado = await fn(criarExecutor(client));
+    await client.query("COMMIT");
+    return resultado;
+  } catch (erro) {
+    await client.query("ROLLBACK");
+    throw erro;
+  } finally {
+    client.release();
+  }
+}
+
+// Sem FOREIGN KEY de propósito: os dados de referência moram em outro serviço.
+await pool.query(`
   CREATE TABLE IF NOT EXISTS seguidores (
     seguidor_id INTEGER NOT NULL,
     seguido_id  INTEGER NOT NULL,
-    criado_em   TEXT NOT NULL DEFAULT (datetime('now')),
+    criado_em   TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    ordem       BIGSERIAL,
     PRIMARY KEY (seguidor_id, seguido_id),
     CHECK (seguidor_id <> seguido_id)
   );
@@ -25,15 +58,3 @@ db.exec(`
     valor TEXT NOT NULL
   );
 `);
-
-export function transacao(fn) {
-  db.exec("BEGIN");
-  try {
-    const resultado = fn();
-    db.exec("COMMIT");
-    return resultado;
-  } catch (erro) {
-    db.exec("ROLLBACK");
-    throw erro;
-  }
-}

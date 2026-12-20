@@ -8,7 +8,7 @@ Cada usuário monta seu perfil, loga obras, escreve reviews, visualiza reviews d
 
 ## Tecnologias
 Front-end: React, React Router, Tailwind CSS <br>
-Back-end: Node.js 22, Express, PostgreSQL, JWT <br>
+Back-end: Node.js 22, Express, PostgreSQL (`pg`; um banco por microsserviço), JWT <br>
 Infraestrutura: Docker
 
 ## Como executar
