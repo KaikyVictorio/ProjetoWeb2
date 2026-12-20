@@ -50,7 +50,7 @@ export default function PerfilWishlist() {
 
             return (
               <section key={cat.slug}>
-                <div className="mb-10 flex items-center justify-between gap-3">
+                <div className="mb-3 flex items-center justify-between gap-3">
                   <p className="font-bold pb-3 pt-3 font-menu text-[30px] text-left tracking-widest">{cat.titulo}</p>
                   {ehMeu && (
                     <button type="button" onClick={() => setEscolhendo(cat)} className={botaoPequeno}>

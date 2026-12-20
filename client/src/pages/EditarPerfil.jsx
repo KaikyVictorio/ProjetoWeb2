@@ -12,6 +12,25 @@ const campo =
 const botao =
   "rounded-sm border px-3 py-2 font-menu text-sm font-bold uppercase transition hover:translate-x-[1px] hover:translate-y-[1px]";
 
+const opcoesInfoPerfil = [
+  "idade",
+  "from",
+  "de",
+  "profissão",
+  "cursando",
+  "minha música",
+  "filme favorito",
+  "livro favorito",
+  "série favorita",
+  "jogo favorito",
+  "atualmente obcecado por",
+  "nerd certificado sobre",
+  "meu universo fictício de conforto",
+  "meu personagem de conforto",
+  "meu fandom",
+  "eu, em 3 palavras",
+];
+
 function Secao({ titulo, children }) {
   return (
     <section className="space-y-4">
@@ -165,7 +184,7 @@ export default function EditarPerfil() {
       }
 
       const infosLimpas = infos.filter(
-        (i) => i.rotulo.trim() || i.valor.trim()
+        (i) => (i.rotulo ?? "").trim() || (i.valor ?? "").trim()
       );
 
       const { usuario: atualizado } = await api.put("/usuarios/me", {
@@ -401,16 +420,30 @@ export default function EditarPerfil() {
             <ul className="space-y-2">
               {infos.map((info, i) => (
                 <li key={i} className="flex items-center gap-2">
-                  <input
+                  <select
                     value={info.rotulo}
                     onChange={(e) =>
                       mudarInfo(i, "rotulo", e.target.value)
                     }
-                    maxLength={30}
-                    placeholder="ex.: idade"
-                    aria-label="Rótulo"
+                    aria-label="Tipo de informação"
                     className={`${campo} w-1/3`}
-                  />
+                  >
+                    <option value="" disabled>
+                      Selecione uma opção
+                    </option>
+
+                    {/* Mantém visíveis rótulos antigos que não estejam na lista. */}
+                    {info.rotulo &&
+                      !opcoesInfoPerfil.includes(info.rotulo) && (
+                        <option value={info.rotulo}>{info.rotulo}</option>
+                      )}
+
+                    {opcoesInfoPerfil.map((opcao) => (
+                      <option key={opcao} value={opcao}>
+                        {opcao}
+                      </option>
+                    ))}
+                  </select>
 
                   <input
                     value={info.valor}

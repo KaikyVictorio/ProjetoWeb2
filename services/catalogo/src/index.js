@@ -9,6 +9,8 @@ import tvmaze from "./providers/tvmaze.js";
 const PORT = process.env.PORT || 4001;
 const TTL = Number(process.env.CACHE_TTL_SEGUNDOS) || 600;
 
+const provedores = [openlibrary, tvmaze, freetogame];
+
 const app = criarApp({
   provedores: [openlibrary, jikan, tvmaze, freetogame],
   cache: criarCacheRedis(process.env.REDIS_URL, { ttlSegundos: TTL }),

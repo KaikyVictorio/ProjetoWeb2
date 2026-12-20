@@ -23,6 +23,10 @@ async function listaJson(l, { completa = false, executor = db } = {}) {
   const previa = completa
     ? obras
     : [...obras.filter((o) => Boolean(o.imagem)), ...obras.filter((o) => !o.imagem)].slice(0, 5);
+
+    const tipos = new Set(obras.map((o) => o.categoria).filter(Boolean));
+  const tipo = tipos.size === 0 ? null : tipos.size > 1 ? "mista" : [...tipos][0];
+
   return {
     id: l.id,
     titulo: l.titulo,
@@ -30,6 +34,7 @@ async function listaJson(l, { completa = false, executor = db } = {}) {
     criadoEm: l.criado_em,
     autor: usuarioBasico(autor),
     total: obras.length,
+    tipo,
     obras: previa,
     obraIds: obras.map((o) => o.id),
   };
@@ -82,15 +87,24 @@ function exigirDona(lista, usuario) {
   if (lista.usuario_id !== usuario.id) throw new ErroHttp(403, "Essa lista não é sua.");
 }
 
-// GET /api/listas?usuario=&limite=&offset=
+// GET /api/listas?usuario=&q=&limite=&offset=
 router.get("/", async (req, res) => {
   const { limite, offset } = paginacao(req.query, 12, 100);
   const params = [];
-  let where = "";
+  const condicoes = [];
+
   if (req.query.usuario) {
     params.push(idParam(req.query.usuario, "Usuário"));
-    where = `WHERE usuario_id = $${params.length}`;
+    condicoes.push(`usuario_id = $${params.length}`);
   }
+
+  const busca = String(req.query.q ?? "").trim().slice(0, 80);
+  if (busca) {
+    params.push(`%${busca.replace(/[\\%_]/g, "\\$&")}%`);
+    condicoes.push(`titulo ILIKE $${params.length}`);
+  }
+
+  const where = condicoes.length ? `WHERE ${condicoes.join(" AND ")}` : "";
   const linhas = await db.todos(
     `SELECT * FROM listas ${where} ORDER BY criado_em DESC, id DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, limite, offset]

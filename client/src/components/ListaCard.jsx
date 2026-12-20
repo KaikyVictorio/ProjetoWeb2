@@ -1,6 +1,6 @@
-
 import { Link } from "react-router-dom";
-import Avatar from "./Avatar"
+import Avatar from "./Avatar";
+import TagTipoLista from "./TagTipoLista";
 
 const SOBREPOSICAO = 30;
 const MAX_CAPAS = 4;
@@ -63,7 +63,7 @@ export default function ListaCard({ lista }) {
           </p>
         )}
 
-        <div className="mt-auto flex items-center gap-2.5 border-t-[1.5px] border-dashed border-[#c3c9d6] pt-3">
+                <div className="mt-auto flex items-center gap-2.5 border-t-[1.5px] border-dashed border-[#c3c9d6] pt-3">
           <span className="grid h-[34px] w-[34px] shrink-0 place-items-center overflow-hidden rounded-full border-[1.5px] border-neutral-900 bg-[#FFC800] font-mono text-sm font-bold text-neutral-900">
             <Avatar src={lista.autor.foto} nome={lista.autor.usuario} className="h-full w-full" />
           </span>
@@ -78,6 +78,7 @@ export default function ListaCard({ lista }) {
               @{lista.autor.usuario}
             </Link>
           </div>
+          <TagTipoLista tipo={lista.tipo} className="ml-auto shrink-0" />
         </div>
       </div>
     </article>
