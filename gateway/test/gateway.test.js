@@ -52,15 +52,15 @@ test("/api/catalogo/* vai para o catálogo sem o prefixo", async () => {
 });
 
 for (const [caminho, servico, esperado] of [
-  ["/api/usuarios/3/seguir", "social", "/usuarios/3/seguir"],
-  ["/api/usuarios/3/seguidores", "social", "/usuarios/3/seguidores"],
-  ["/api/usuarios/3/seguindo", "social", "/usuarios/3/seguindo"],
-  ["/api/me/favoritos", "favoritos", "/me/favoritos"],
-  ["/api/me/favoritos/7", "favoritos", "/me/favoritos/7"],
-  ["/api/usuarios/3/favoritos", "favoritos", "/usuarios/3/favoritos"],
-  ["/api/me/wishlist", "wishlist", "/me/wishlist"],
-  ["/api/me/wishlist/7", "wishlist", "/me/wishlist/7"],
-  ["/api/usuarios/3/wishlist", "wishlist", "/usuarios/3/wishlist"],
+  ["/api/usuarios/3/seguir", "legado", "/api/usuarios/3/seguir"],
+  ["/api/usuarios/3/seguidores", "legado", "/api/usuarios/3/seguidores"],
+  ["/api/usuarios/3/seguindo", "legado", "/api/usuarios/3/seguindo"],
+  ["/api/me/favoritos", "legado", "/api/me/favoritos"],
+  ["/api/me/favoritos/7", "legado", "/api/me/favoritos/7"],
+  ["/api/usuarios/3/favoritos", "legado", "/api/usuarios/3/favoritos"],
+  ["/api/me/wishlist", "legado", "/api/me/wishlist"],
+  ["/api/me/wishlist/7", "legado", "/api/me/wishlist/7"],
+  ["/api/usuarios/3/wishlist", "legado", "/api/usuarios/3/wishlist"],
 ]) {
   test(`${caminho} -> serviço ${servico}`, async () => {
     const r = await pegar(caminho);
@@ -79,7 +79,7 @@ test("o resto de /api/* vai para o monólito com o prefixo", async () => {
 
 test("o método HTTP e o corpo chegam ao serviço de destino", async () => {
   const r = await pegar("/api/me/favoritos/7", { method: "DELETE" });
-  assert.equal(r.servico, "favoritos");
+  assert.equal(r.servico, "legado");
   assert.equal(r.metodo, "DELETE");
 });
 
