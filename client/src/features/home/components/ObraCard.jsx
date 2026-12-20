@@ -3,15 +3,45 @@ import CoverArt from './CoverArt';
 import Icon from './Icon';
 import { ROTAS, TIPOS } from '../homeUtils';
 
-export default function ObraCard({ obra, naWishlist = false, onToggleWishlist }) {
+export default function ObraCard({
+  obra,
+  naWishlist = false,
+  onToggleWishlist,
+  onAbrirObra,
+  importando = false,
+}) {
+  const temIdLocal = Boolean(obra.localId);
   const href = ROTAS.obra(obra);
+  const subtitulo = (
+    <>
+      <h3 className="hm-mono truncate text-[15px] font-bold text-[#17171a]" title={obra.titulo}>
+        {importando ? 'Importando...' : obra.titulo}
+      </h3>
+      <p className="hm-mono text-[13px] text-neutral-700">
+        {TIPOS[obra.tipo]?.singular ?? obra.tipo}
+        {obra.ano ? ` • ${obra.ano}` : ''}
+      </p>
+    </>
+  );
 
   return (
     <article className="hm-card w-[148px] shrink-0 snap-start sm:w-[164px]">
       <div className="relative">
-        <Link to={href} className="block" aria-label={obra.titulo}>
-          <CoverArt obra={obra} className="hm-poster border border-black/10 shadow-[0_6px_14px_-8px_rgba(0,0,0,0.5)]" />
-        </Link>
+        {temIdLocal ? (
+          <Link to={href} className="block" aria-label={obra.titulo}>
+            <CoverArt obra={obra} className="hm-poster border border-black/10 shadow-[0_6px_14px_-8px_rgba(0,0,0,0.5)]" />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={importando}
+            onClick={() => onAbrirObra?.(obra)}
+            aria-label={obra.titulo}
+            className="block w-full text-left disabled:opacity-60"
+          >
+            <CoverArt obra={obra} className="hm-poster border border-black/10 shadow-[0_6px_14px_-8px_rgba(0,0,0,0.5)]" />
+          </button>
+        )}
 
         <button
           type="button"
@@ -33,15 +63,20 @@ export default function ObraCard({ obra, naWishlist = false, onToggleWishlist })
         )}
       </div>
 
-      <Link to={href} className="mt-2 block">
-        <h3 className="hm-mono truncate text-[15px] font-bold text-[#17171a]" title={obra.titulo}>
-          {obra.titulo}
-        </h3>
-        <p className="hm-mono text-[13px] text-neutral-700">
-          {TIPOS[obra.tipo]?.singular ?? obra.tipo}
-          {obra.ano ? ` • ${obra.ano}` : ''}
-        </p>
-      </Link>
+      {temIdLocal ? (
+        <Link to={href} className="mt-2 block">
+          {subtitulo}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          disabled={importando}
+          onClick={() => onAbrirObra?.(obra)}
+          className="mt-2 block w-full text-left disabled:opacity-60"
+        >
+          {subtitulo}
+        </button>
+      )}
     </article>
   );
 }

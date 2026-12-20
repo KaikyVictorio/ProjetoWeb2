@@ -41,9 +41,31 @@ async function obterJogos() {
   return carregamento;
 }
 
+function formatarJogo(jogo) {
+  return {
+    id: `ftg:${jogo.id}`,
+    titulo: jogo.title,
+    ano: jogo.release_date
+      ? Number(jogo.release_date.slice(0, 4))
+      : null,
+    categoria: "jogo",
+    imagem: jogo.thumbnail ?? "",
+    autor: jogo.developer ?? "",
+    generos: jogo.genre ? [jogo.genre] : [],
+    sinopse: jogo.short_description ?? "",
+    nota: null,
+  };
+}
+
 export default {
   categoria: "jogo",
   disponivel: () => true,
+
+  // obterJogos() já consulta com sort-by=popularity e cache em memória de 15 min
+  async destaques(limite = 12) {
+    const jogos = await obterJogos();
+    return jogos.filter((j) => j?.title && j.thumbnail).slice(0, limite).map(formatarJogo);
+  },
 
   async buscar(q) {
     const termo = normalizar(q);

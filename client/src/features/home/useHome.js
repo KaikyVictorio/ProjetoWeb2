@@ -1,27 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
-import { getHome } from './api/homeService';
+import { useApi } from '../../hooks/useApi';
+import {
+  carregarAtividadeAmigos,
+  carregarDestaques,
+  carregarListasRecentes,
+  carregarReviewsRecentes,
+  carregarResumoUsuario,
+} from './api/homeService';
 
-/** Carrega os dados da Home. Devolve { data, loading, error, reload }. */
-export default function useHome() {
-  const [estado, setEstado] = useState({ data: null, loading: true, error: null });
-  const [tentativa, setTentativa] = useState(0);
+// Carrega cada seção da Home de forma independente usando o hook padrão useApi.
+export default function useHome(usuarioId, versaoLogs = 0) {
+  const catalogo = useApi(() => carregarDestaques(12), []);
+  const listas = useApi(() => carregarListasRecentes(), []);
+  const reviews = useApi(() => carregarReviewsRecentes(), [versaoLogs]);
+  const amigos = useApi(
+    () => (usuarioId ? carregarAtividadeAmigos() : Promise.resolve([])),
+    [usuarioId, versaoLogs]
+  );
+  const resumo = useApi(
+    () => (usuarioId ? carregarResumoUsuario(usuarioId) : Promise.resolve(null)),
+    [usuarioId, versaoLogs]
+  );
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-
-    getHome({ signal: ctrl.signal })
-      .then((data) => setEstado({ data, loading: false, error: null }))
-      .catch((error) => {
-        if (error.name === 'AbortError') return;
-        setEstado({ data: null, loading: false, error });
-      });
-
-    return () => ctrl.abort();
-  }, [tentativa]);
-
-  const reload = useCallback(() => {
-    setEstado((s) => ({ ...s, loading: true, error: null }));
-    setTentativa((t) => t + 1);
-  }, []);
-  return { ...estado, reload };
+  return { catalogo, listas, reviews, amigos, resumo };
 }

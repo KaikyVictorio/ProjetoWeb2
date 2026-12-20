@@ -4,7 +4,16 @@ import ObraCard from './ObraCard';
 import SectionHeader from './SectionHeader';
 import { chaveObra } from '../homeUtils';
 
-export default function SecaoCarrossel({ titulo, icon, obras, verTodos, wishlist, onToggleWishlist }) {
+export default function SecaoCarrossel({
+  titulo,
+  icon,
+  obras,
+  verTodos,
+  wishlist,
+  onToggleWishlist,
+  onAbrirObra,
+  importandoId,
+}) {
   const titleId = useId();
   const trilho = useRef(null);
   const [borda, setBorda] = useState({ inicio: true, fim: false });
@@ -61,6 +70,8 @@ export default function SecaoCarrossel({ titulo, icon, obras, verTodos, wishlist
               obra={obra}
               naWishlist={wishlist?.has(chaveObra(obra))}
               onToggleWishlist={onToggleWishlist}
+              onAbrirObra={onAbrirObra}
+              importando={importandoId === chaveObra(obra)}
             />
           ))}
         </div>

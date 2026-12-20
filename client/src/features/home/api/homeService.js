@@ -1,90 +1,104 @@
-// Acesso a dados da Home.
-//
-// Contrato esperado de  GET {VITE_API_URL}/home  (o homeMock.js tem um exemplo completo):
-//
-// {
-//   hero:      { eyebrow, subtitulo, titulo, descricao, cta:{label,to}, capas:[Obra x4] } | null,
-//   emAlta:    [Obra],
-//   destaques: { livros:[Obra], series:[Obra], jogos:[Obra] },
-//   listas:    [{ id, titulo, descricao, autor:{handle,avatar}, total, curtidas, capas:[Obra] }],
-//   reviews:   [{ id, usuario:{handle,avatar}, obra:Obra, nota(0-5), texto, curtidas }],
-//   me:        null | { handle, avatar, bio, seguidores, seguindo,
-//                       stats:{livros,series,jogos},
-//                       atividades:[{ id, acao:'log'|'wishlist'|'review'|'favorito'|'lista',
-//                                     tipo, obra:Obra, em:ISO-8601 }] }
-// }
-//
-// Obra = { id, tipo:'livro'|'serie'|'jogo', titulo, ano, nota(0-10), capa:url|null, naWishlist:bool }
+// Acesso a dados reais da Home usando o cliente HTTP padrão (src/api.js).
+import { api } from '../../../api';
 
-import { homeMock } from './homeMock';
-
-const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
-
-// Com VITE_USE_MOCK=true a Home usa só os dados de exemplo.
-// Em desenvolvimento, se a API não responder, ela cai automaticamente nos dados de exemplo.
-let usandoMock = import.meta.env.VITE_USE_MOCK === 'true';
-
-/**
- * Único ponto de rede da Home.
- * Se o seu projeto já tem uma instância do axios (ex.: src/services/api.js), troque o corpo
- * desta função por ela e o resto da Home continua igual.
- */
-async function request(path, { method = 'GET', body, signal } = {}) {
-  const token = localStorage.getItem('token'); // AJUSTE: como o seu projeto guarda o login
-  const res = await fetch(`${API_URL}${path}`, {
-    method,
-    signal,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    const erro = new Error(`HTTP ${res.status} em ${path}`);
-    erro.status = res.status;
-    throw erro;
-  }
-  return res.status === 204 ? null : res.json();
-}
-
-function normalizar(d = {}) {
+// Normaliza item do catálogo externo mantendo os campos originais para importação
+export function normalizarObraCatalogo(o, idsLocais = new Map()) {
+  const idExterno = String(o.id);
   return {
-    hero: d.hero ?? null,
-    emAlta: d.emAlta ?? [],
-    destaques: {
-      livros: d.destaques?.livros ?? [],
-      series: d.destaques?.series ?? [],
-      jogos: d.destaques?.jogos ?? [],
-    },
-    listas: d.listas ?? [],
-    reviews: d.reviews ?? [],
-    me: d.me ?? null,
+    id: idExterno,
+    localId: idsLocais.get(idExterno) ?? null,
+    tipo: o.categoria,
+    categoria: o.categoria,
+    titulo: o.titulo,
+    ano: o.ano ?? null,
+    nota: o.nota ?? null,
+    capa: o.imagem || null,
+    imagem: o.imagem || null,
+    autor: o.autor ?? '',
+    generos: o.generos ?? [],
+    sinopse: o.sinopse ?? '',
+    naWishlist: false,
   };
 }
 
-export async function getHome({ signal } = {}) {
-  if (usandoMock) return normalizar(homeMock());
-  try {
-    return normalizar(await request('/home', { signal }));
-  } catch (e) {
-    if (e.name === 'AbortError') throw e;
-    if (import.meta.env.DEV) {
-      console.warn('[home] API indisponível, usando dados de exemplo:', e.message);
-      usandoMock = true;
-      return normalizar(homeMock());
+// Intercala itens mais populares de cada categoria para montar a seção "Em alta"
+function intercalarDestaques(livros, series, jogos, max = 12) {
+  const emAlta = [];
+  const maior = Math.max(livros.length, series.length, jogos.length);
+  for (let i = 0; i < maior && emAlta.length < max; i++) {
+    for (const grupo of [livros, series, jogos]) {
+      if (grupo[i] && emAlta.length < max) emAlta.push(grupo[i]);
     }
-    throw e;
   }
+  return emAlta;
 }
 
-/** Adiciona/remove da wishlist. AJUSTE os endpoints se os do seu back forem outros. */
+export async function carregarDestaques(limite = 12) {
+  const [catalogoRes, locaisRes] = await Promise.allSettled([
+    api.get(`/catalogo/destaques?limite=${limite}`),
+    api.get('/obras?origem=externa&limite=200'),
+  ]);
+
+  if (catalogoRes.status === 'rejected') {
+    throw catalogoRes.reason;
+  }
+
+  // Mapeia obras já importadas no banco para linkar direto em /obras/:id
+  const idsLocais = new Map();
+  if (locaisRes.status === 'fulfilled' && Array.isArray(locaisRes.value)) {
+    for (const o of locaisRes.value) {
+      if (o.fonte && o.id_externo) {
+        idsLocais.set(`${o.fonte}:${o.id_externo}`, o.id);
+      }
+    }
+  }
+
+  const dados = catalogoRes.value ?? {};
+  const livros = (dados.livros ?? []).map((o) => normalizarObraCatalogo(o, idsLocais));
+  const series = (dados.series ?? []).map((o) => normalizarObraCatalogo(o, idsLocais));
+  const jogos = (dados.jogos ?? []).map((o) => normalizarObraCatalogo(o, idsLocais));
+
+  return {
+    emAlta: intercalarDestaques(livros, series, jogos, limite),
+    destaques: { livros, series, jogos },
+  };
+}
+
+export function carregarListasRecentes() {
+  return api.get('/listas?limite=3');
+}
+
+export function carregarReviewsRecentes() {
+  return api.get('/logs/reviews-recentes?limite=3');
+}
+
+export function carregarAtividadeAmigos() {
+  return api.get('/usuarios/me/atividade-amigos?limite=7');
+}
+
+export function carregarResumoUsuario(usuarioId) {
+  return api.get(`/usuarios/${usuarioId}/resumo`);
+}
+
+export async function importarObraCatalogo(obra) {
+  if (obra.localId) return { id: obra.localId };
+  return api.post('/obras/importar', {
+    id: obra.id,
+    titulo: obra.titulo,
+    ano: obra.ano,
+    categoria: obra.categoria ?? obra.tipo,
+    imagem: obra.imagem ?? obra.capa ?? '',
+    autor: obra.autor ?? '',
+    generos: obra.generos ?? [],
+    sinopse: obra.sinopse ?? '',
+  });
+}
+
 export async function setWishlist(obra, ativo) {
-  if (usandoMock) return;
+  const obraId = obra.localId ?? (await importarObraCatalogo(obra)).id;
   if (ativo) {
-    await request('/wishlist', { method: 'POST', body: { obraId: obra.id, tipo: obra.tipo } });
+    await api.post('/me/wishlist', { obraId });
   } else {
-    await request(`/wishlist/${obra.tipo}/${obra.id}`, { method: 'DELETE' });
+    await api.delete(`/me/wishlist/${obraId}`);
   }
 }

@@ -1,7 +1,7 @@
 import Icon from './Icon';
 
 /** Nota em estrelas (aceita meias estrelas, ex.: 4.5). */
-export default function Estrelas({ nota = 0, max = 5, size = 14 }) {
+export default function Estrelas({ nota = 0, max = 5, size = 17 }) {
   return (
     <span className="inline-flex shrink-0 gap-px" role="img" aria-label={`${nota} de ${max} estrelas`}>
       {Array.from({ length: max }, (_, i) => {

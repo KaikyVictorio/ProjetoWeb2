@@ -13,13 +13,13 @@ export const TIPOS = {
  * É o único lugar da Home que "conhece" as URLs do site.
  */
 export const ROTAS = {
-  obra: (o) => `/obra/${o.tipo}/${o.id}`,
+  obra: (o) => `/obras/${o.localId ?? o.id}`,
   lista: (l) => `/listas/${l.id}`,
   listas: '/listas',
-  perfil: (handle) => (handle ? `/perfil/${handle}` : '/perfil'),
+  perfil: (id, meuId) => (meuId && Number(id) === Number(meuId) ? '/perfil' : `/usuarios/${id}`),
   editarPerfil: '/perfil/editar',
-  review: (r) => `/obra/${r.obra.tipo}/${r.obra.id}#review-${r.id}`,
-  emAlta: '/busca?ordenar=em-alta',
+  review: (r) => `/obras/${r.obra.id}#review-${r.id}`,
+  emAlta: '/busca',
   tipo: (tipo) => `/busca?tipo=${tipo}`,
   login: '/login',
 };
@@ -62,9 +62,20 @@ export function textoAtividade({ acao, tipo }) {
   }
 }
 
+/** Converte data ISO ou AAAA-MM-DD sem deslocar um dia pelo fuso horário. */
+export function dataDoLog(valor) {
+  if (!valor) return new Date(NaN);
+  if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    return new Date(`${valor}T12:00:00`);
+  }
+  return new Date(valor);
+}
+
 /** "há 2 horas", "há 1 dia"... */
 export function tempoRelativo(iso) {
-  const seg = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  const data = dataDoLog(iso);
+  if (Number.isNaN(data.getTime())) return '';
+  const seg = Math.max(0, Math.round((Date.now() - data.getTime()) / 1000));
   if (seg < 60) return 'agora mesmo';
   const min = Math.floor(seg / 60);
   if (min < 60) return `há ${min} min`;
@@ -72,5 +83,5 @@ export function tempoRelativo(iso) {
   if (h < 24) return `há ${h} ${h === 1 ? 'hora' : 'horas'}`;
   const d = Math.floor(h / 24);
   if (d <= 30) return `há ${d} ${d === 1 ? 'dia' : 'dias'}`;
-  return new Date(iso).toLocaleDateString('pt-BR');
+  return data.toLocaleDateString('pt-BR');
 }
