@@ -57,9 +57,8 @@ import { useEffect, useState } from "react";
 function TextoDigitando({ texto }) {
   const [textoVisivel, setTextoVisivel] = useState("");
 
+  // O componente é remontado quando o texto muda (key={texto}), então começa sempre vazio.
   useEffect(() => {
-    setTextoVisivel("");
-
     let indice = 0;
 
     const intervalo = setInterval(() => {
@@ -96,7 +95,7 @@ export default function PainelBoasVindas({ variante = "login" }) {
           <span className="marca-texto">{texto.destaque}</span>
           {texto.depois}
         </h1>
-        <p className="text-base leading-relaxed text-neutral-700 min-h-[3.5rem]"><TextoDigitando texto={texto.descricao} /></p>
+        <p className="text-base leading-relaxed text-neutral-700 min-h-[3.5rem]"><TextoDigitando key={texto.descricao} texto={texto.descricao} /></p>
       </div>
 
       <ul id="lista-capas-exemplo" className="flex items-end gap-5" aria-label="Tipos de obra">
