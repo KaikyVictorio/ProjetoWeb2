@@ -72,6 +72,7 @@ export default function Navbar() {
           >
             <NavLink to="/listas" className={linkClass}>Listas</NavLink>
             {usuario && <NavLink to="/perfil" className={linkClass}>Meu Perfil</NavLink>}
+            {usuario?.papel === "admin" && <NavLink to="/admin" className={linkClass}>Admin</NavLink>}
           </div>
 
           {/* direita */}
@@ -165,6 +166,11 @@ export default function Navbar() {
                     <Link to="/perfil/editar" role="menuitem" onClick={() => setMenuAberto(false)} className={itemMenu}>
                       Editar perfil
                     </Link>
+                    {usuario.papel === "admin" && (
+                      <Link to="/admin" role="menuitem" onClick={() => setMenuAberto(false)} className={`${itemMenu} border-t border-neutral-400`}>
+                        Painel admin
+                      </Link>
+                    )}
 
                     <button
                       type="button"

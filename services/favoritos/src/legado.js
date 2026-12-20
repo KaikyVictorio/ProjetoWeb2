@@ -1,8 +1,9 @@
 import { ErroHttp } from "./util.js";
+import { INTERNAL_TOKEN } from "./config.js";
 
 // Cliente HTTP do monólito (server), que ainda é dono de usuários e obras.
 const URL_LEGADO = () => process.env.LEGADO_URL || "http://localhost:3001";
-const TOKEN_INTERNO = () => process.env.INTERNAL_TOKEN || "token-interno-dev";
+const TOKEN_INTERNO = INTERNAL_TOKEN;
 
 async function pedir(caminho, { interno = false, timeoutMs = 3000 } = {}) {
   const resposta = await fetch(`${URL_LEGADO()}${caminho}`, {

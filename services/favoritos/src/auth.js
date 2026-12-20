@@ -1,10 +1,11 @@
 import jwt from "jsonwebtoken";
 import { ErroHttp } from "./util.js";
+import { JWT_SECRET, INTERNAL_TOKEN } from "./config.js";
 
 // Mesmo segredo do monólito: ele emite o token, este serviço só confere a assinatura.
 // (o padrão abaixo é o mesmo do server, para funcionar em desenvolvimento sem .env)
-const SEGREDO = process.env.JWT_SECRET || "segredo-de-desenvolvimento";
-const TOKEN_INTERNO = process.env.INTERNAL_TOKEN || "token-interno-dev";
+const SEGREDO = JWT_SECRET();
+const TOKEN_INTERNO = INTERNAL_TOKEN();
 
 function idDoToken(req) {
   const cabecalho = req.headers.authorization || "";
