@@ -1,7 +1,9 @@
 // Cliente do microsserviço de seguidores (services/social).
 // Se ele estiver fora do ar, o monólito continua funcionando: o perfil abre com contadores zerados.
 const url = () => process.env.SOCIAL_URL || "http://localhost:4002";
-const token = () => process.env.INTERNAL_TOKEN || "token-interno-dev";
+import { INTERNAL_TOKEN } from "./config.js";
+import { agendarLimpeza } from "./limpeza.js";
+const token = INTERNAL_TOKEN;
 
 async function chamar(caminho, opcoes = {}) {
   const resposta = await fetch(`${url()}${caminho}`, {
@@ -34,9 +36,7 @@ export async function seguindoIds(usuarioId) {
   }
 }
 
-// Conta apagada: pede para o serviço social limpar as relações dela (sem travar a resposta)
+// Conta apagada: o aviso entra na fila durável e é reenviado se o serviço estiver fora do ar
 export function removerUsuario(usuarioId) {
-  chamar(`/interno/usuarios/${usuarioId}`, { method: "DELETE" }).catch((erro) =>
-    console.warn(`[social] não consegui limpar seguidores do usuário ${usuarioId}: ${erro.message}`)
-  );
+  return agendarLimpeza("social", `/interno/usuarios/${usuarioId}`);
 }

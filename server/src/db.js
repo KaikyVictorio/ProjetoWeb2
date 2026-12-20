@@ -32,6 +32,23 @@ export const db = criarExecutor(pool);
 export async function inicializarBanco() {
   const sql = fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
   await pool.query(sql);
+  await promoverAdmins();
+}
+
+// ADMIN_EMAILS (lista separada por vírgula) promove contas JÁ EXISTENTES a admin ao subir o server.
+// Não vale no cadastro de propósito: o e-mail não é verificado, então quem cadastrasse
+// primeiro um e-mail "de admin" ganharia o painel.
+async function promoverAdmins() {
+  const emails = (process.env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (emails.length === 0) return;
+  const { rowCount } = await pool.query(
+    "UPDATE usuarios SET papel = 'admin' WHERE LOWER(email) = ANY($1) AND papel <> 'admin'",
+    [emails]
+  );
+  if (rowCount > 0) console.log(`[server] ${rowCount} conta(s) promovida(s) a admin via ADMIN_EMAILS.`);
 }
 
 export async function transacao(fn) {

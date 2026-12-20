@@ -34,16 +34,16 @@ app.post("/me/favoritos", exigirLogin, async (req, res) => {
   const obra = obras[0];
   if (!obra) throw new ErroHttp(404, "Obra não encontrada.");
 
-  const jaTem = db
-    .prepare("SELECT 1 FROM favoritos WHERE usuario_id = ? AND obra_id = ?")
-    .get(req.usuarioId, obra.id);
+  const jaTem = await db.um("SELECT 1 FROM favoritos WHERE usuario_id = $1 AND obra_id = $2", [
+    req.usuarioId,
+    obra.id,
+  ]);
 
   if (!jaTem) {
     // A categoria pode mudar na obra, então é sempre lida do monólito (não é guardada aqui)
-    const ids = db
-      .prepare("SELECT obra_id FROM favoritos WHERE usuario_id = ?")
-      .all(req.usuarioId)
-      .map((l) => l.obra_id);
+    const ids = (await db.todos("SELECT obra_id FROM favoritos WHERE usuario_id = $1", [req.usuarioId])).map(
+      (l) => l.obra_id
+    );
     const daCategoria = (await buscarObras(ids)).filter((o) => o.categoria === obra.categoria).length;
     if (daCategoria >= MAX_POR_CATEGORIA) {
       throw new ErroHttp(
@@ -53,26 +53,28 @@ app.post("/me/favoritos", exigirLogin, async (req, res) => {
     }
   }
 
-  db.prepare("INSERT OR IGNORE INTO favoritos (usuario_id, obra_id) VALUES (?, ?)").run(req.usuarioId, obra.id);
+  await db.query("INSERT INTO favoritos (usuario_id, obra_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
+    req.usuarioId,
+    obra.id,
+  ]);
   res.status(201).json({ obraId: obra.id });
 });
 
 // DELETE /me/favoritos/:obraId  (idempotente)
-app.delete("/me/favoritos/:obraId", exigirLogin, (req, res) => {
-  db.prepare("DELETE FROM favoritos WHERE usuario_id = ? AND obra_id = ?").run(
+app.delete("/me/favoritos/:obraId", exigirLogin, async (req, res) => {
+  await db.query("DELETE FROM favoritos WHERE usuario_id = $1 AND obra_id = $2", [
     req.usuarioId,
-    idParam(req.params.obraId, "Obra")
-  );
+    idParam(req.params.obraId, "Obra"),
+  ]);
   res.status(204).end();
 });
 
 // GET /usuarios/:id/favoritos  -> { livro: [], serie: [], jogo: [] }
 app.get("/usuarios/:id/favoritos", async (req, res) => {
   const id = idParam(req.params.id, "Usuário");
-  const ids = db
-    .prepare("SELECT obra_id FROM favoritos WHERE usuario_id = ? ORDER BY criado_em, obra_id")
-    .all(id)
-    .map((l) => l.obra_id);
+  const ids = (
+    await db.todos("SELECT obra_id FROM favoritos WHERE usuario_id = $1 ORDER BY criado_em, obra_id", [id])
+  ).map((l) => l.obra_id);
 
   const [usuarios, obras] = await Promise.all([buscarUsuarios([id]), buscarObras(ids)]);
   if (usuarios.length === 0) throw new ErroHttp(404, "Usuário não encontrado.");
@@ -90,22 +92,23 @@ app.get("/usuarios/:id/favoritos", async (req, res) => {
 // ---------- Rotas internas (só outros serviços, com x-token-interno) ----------
 
 // GET /interno/tem/:usuarioId/:obraId  -> usado pelo monólito na página da obra ("minha.favorito")
-app.get("/interno/tem/:usuarioId/:obraId", somenteInterno, (req, res) => {
-  const linha = db
-    .prepare("SELECT 1 FROM favoritos WHERE usuario_id = ? AND obra_id = ?")
-    .get(idParam(req.params.usuarioId, "Usuário"), idParam(req.params.obraId, "Obra"));
+app.get("/interno/tem/:usuarioId/:obraId", somenteInterno, async (req, res) => {
+  const linha = await db.um("SELECT 1 FROM favoritos WHERE usuario_id = $1 AND obra_id = $2", [
+    idParam(req.params.usuarioId, "Usuário"),
+    idParam(req.params.obraId, "Obra"),
+  ]);
   res.json({ tem: Boolean(linha) });
 });
 
 // DELETE /interno/usuarios/:id  -> o monólito avisa que a conta foi apagada
-app.delete("/interno/usuarios/:id", somenteInterno, (req, res) => {
-  db.prepare("DELETE FROM favoritos WHERE usuario_id = ?").run(idParam(req.params.id, "Usuário"));
+app.delete("/interno/usuarios/:id", somenteInterno, async (req, res) => {
+  await db.query("DELETE FROM favoritos WHERE usuario_id = $1", [idParam(req.params.id, "Usuário")]);
   res.status(204).end();
 });
 
 // DELETE /interno/obras/:id  -> o monólito avisa que a obra foi apagada
-app.delete("/interno/obras/:id", somenteInterno, (req, res) => {
-  db.prepare("DELETE FROM favoritos WHERE obra_id = ?").run(idParam(req.params.id, "Obra"));
+app.delete("/interno/obras/:id", somenteInterno, async (req, res) => {
+  await db.query("DELETE FROM favoritos WHERE obra_id = $1", [idParam(req.params.id, "Obra")]);
   res.status(204).end();
 });
 

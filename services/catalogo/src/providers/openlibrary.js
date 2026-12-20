@@ -112,6 +112,7 @@ async function obterDestaquesLivros() {
 
 export default {
   categoria: "livro",
+  nome: "openlibrary",
   disponivel: () => true,
 
   async destaques(limite = 12) {

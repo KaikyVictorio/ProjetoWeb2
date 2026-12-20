@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { db } from "../db.js";
 import { ErroHttp } from "../util.js";
+import { INTERNAL_TOKEN } from "../config.js";
 
 // Rotas só para outros serviços. O gateway bloqueia /api/interno e aqui exigimos o token.
 const router = Router();
 
 router.use((req, _res, next) => {
-  if (req.headers["x-token-interno"] !== (process.env.INTERNAL_TOKEN || "token-interno-dev")) {
+  if (req.headers["x-token-interno"] !== INTERNAL_TOKEN()) {
     throw new ErroHttp(401, "Acesso interno negado.");
   }
   next();

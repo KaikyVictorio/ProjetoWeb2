@@ -59,6 +59,7 @@ function formatarJogo(jogo) {
 
 export default {
   categoria: "jogo",
+  nome: "freetogame",
   disponivel: () => true,
 
   // obterJogos() já consulta com sort-by=popularity e cache em memória de 15 min

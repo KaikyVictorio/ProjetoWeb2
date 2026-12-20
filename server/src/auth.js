@@ -2,11 +2,9 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import { db } from "./db.js";
 import { ErroHttp } from "./util.js";
+import { JWT_SECRET } from "./config.js";
 
-const SEGREDO = process.env.JWT_SECRET || "segredo-de-desenvolvimento";
-if (!process.env.JWT_SECRET) {
-  console.warn("[aviso] JWT_SECRET não definido: usando segredo de desenvolvimento.");
-}
+const SEGREDO = JWT_SECRET();
 
 export function gerarHash(senha) {
   const sal = crypto.randomBytes(16).toString("hex");
@@ -29,7 +27,7 @@ async function usuarioDoToken(req) {
   if (!cabecalho.startsWith("Bearer ")) return null;
   try {
     const { sub } = jwt.verify(cabecalho.slice(7), SEGREDO);
-    return await db.um("SELECT id, nome, usuario FROM usuarios WHERE id = $1", [sub]);
+    return await db.um("SELECT id, nome, usuario, papel FROM usuarios WHERE id = $1", [sub]);
   } catch {
     return null;
   }
@@ -46,5 +44,13 @@ export async function exigirLogin(req, _res, next) {
 // Login opcional: req.usuario fica null se não houver token válido
 export async function loginOpcional(req, _res, next) {
   req.usuario = await usuarioDoToken(req);
+  next();
+}
+
+// Só administradores (o papel é lido do banco a cada requisição: rebaixar vale na hora)
+export async function exigirAdmin(req, res, next) {
+  await exigirLogin(req, res, () => {});
+  if (!req.usuario) return;
+  if (req.usuario.papel !== "admin") throw new ErroHttp(403, "Acesso restrito a administradores.");
   next();
 }

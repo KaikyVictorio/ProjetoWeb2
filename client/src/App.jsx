@@ -2,6 +2,8 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import RequireAuth from "./components/RequireAuth";
+import RequireAdmin from "./components/RequireAdmin";
+import Admin from "./pages/Admin";
 import HomePage from './features/home/HomePage';
 import Sobre from "./pages/Sobre";
 import Login from "./pages/Login";
@@ -61,6 +63,8 @@ export default function App() {
           <Route path="/perfil" element={protegida(<PerfilMeu />)}>{paginasDoPerfil}</Route>
           <Route path="/perfil/editar" element={protegida(<EditarPerfil />)} />
           <Route path="/usuarios/:id" element={<PerfilPublico />}>{paginasDoPerfil}</Route>
+
+          <Route path={ROTAS.admin} element={<RequireAdmin><Admin /></RequireAdmin>} />
 
           <Route path="/busca" element={<Busca />} />
           <Route path="/obras/nova" element={protegida(<ObraForm />)} />

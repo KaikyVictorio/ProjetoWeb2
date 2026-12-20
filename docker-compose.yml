@@ -8,6 +8,8 @@ services:
     environment:
       - CATALOGO_URL=http://catalogo:4001
       - SOCIAL_URL=http://social:4002
+      - FAVORITOS_URL=http://favoritos:4003
+      - WISHLIST_URL=http://wishlist:4004
       - LEGADO_URL=http://server:3001
     volumes:
       - ./gateway:/app
@@ -15,25 +17,8 @@ services:
     depends_on:
       - catalogo
       - social
-      - server
-
-  social:
-    build:
-      context: ./services/social
-      target: dev
-    ports:
-      - "4002:4002"
-    env_file:
-      - path: ./services/social/.env
-        required: false
-    environment:
-      - LEGADO_URL=http://server:3001
-      - SOCIAL_DB_PATH=/app/data/social.db
-    volumes:
-      - ./services/social:/app
-      - /app/node_modules
-      - socialdata:/app/data
-    depends_on:
+      - favoritos
+      - wishlist
       - server
 
   catalogo:
@@ -45,9 +30,22 @@ services:
     env_file:
       - path: ./services/catalogo/.env
         required: false
+    environment:
+      - REDIS_URL=redis://redis:6379
     volumes:
       - ./services/catalogo:/app
       - /app/node_modules
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   db:
     image: postgres:16-alpine
@@ -59,6 +57,7 @@ services:
       - "5432:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-estante} -d ${POSTGRES_DB:-estante}"]
       interval: 5s
@@ -77,10 +76,72 @@ services:
     environment:
       - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/${POSTGRES_DB:-estante}
       - SOCIAL_URL=http://social:4002
+      - FAVORITOS_URL=http://favoritos:4003
+      - WISHLIST_URL=http://wishlist:4004
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
+      - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
     volumes:
       - ./server:/app
       - /app/node_modules
       - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  social:
+    build:
+      context: ./services/social
+      target: dev
+    ports:
+      - "4002:4002"
+    environment:
+      - PORT=4002
+      - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/social
+      - LEGADO_URL=http://server:3001
+      - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
+    volumes:
+      - ./services/social:/app
+      - /app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+  favoritos:
+    build:
+      context: ./services/favoritos
+      target: dev
+    ports:
+      - "4003:4003"
+    environment:
+      - PORT=4003
+      - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/favoritos
+      - LEGADO_URL=http://server:3001
+      - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
+    volumes:
+      - ./services/favoritos:/app
+      - /app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+  wishlist:
+    build:
+      context: ./services/wishlist
+      target: dev
+    ports:
+      - "4004:4004"
+    environment:
+      - PORT=4004
+      - DATABASE_URL=postgres://${POSTGRES_USER:-estante}:${POSTGRES_PASSWORD:-estante}@db:5432/wishlist
+      - LEGADO_URL=http://server:3001
+      - JWT_SECRET=${JWT_SECRET:-segredo-de-desenvolvimento}
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN:-token-interno-dev}
+    volumes:
+      - ./services/wishlist:/app
+      - /app/node_modules
     depends_on:
       db:
         condition: service_healthy
@@ -102,4 +163,3 @@ services:
 volumes:
   dbdata:
   uploads:
-  socialdata:

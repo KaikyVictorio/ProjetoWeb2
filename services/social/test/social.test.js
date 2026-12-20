@@ -1,7 +1,7 @@
 // Testa o serviço social isolado: o monólito é substituído por um servidor falso.
 // Rodar com: npm test
 process.env.NODE_ENV = "test";
-process.env.SOCIAL_DB_PATH = ":memory:";
+process.env.DATABASE_URL ||= "postgres://estante:estante@localhost:5432/social";
 process.env.JWT_SECRET = "teste";
 process.env.INTERNAL_TOKEN = "interno-teste";
 
@@ -42,20 +42,24 @@ const legado = http.createServer((req, res) => {
 let servidor;
 let base;
 let app;
+let pool;
 const token = (id) => jwt.sign({ sub: id }, "teste");
 
 before(async () => {
   await new Promise((ok) => legado.listen(0, ok));
   process.env.LEGADO_URL = `http://127.0.0.1:${legado.address().port}`;
+  ({ pool } = await import("../src/db.js"));
+  await pool.query("TRUNCATE seguidores, meta RESTART IDENTITY");
   ({ app } = await import("../src/index.js"));
   await new Promise((ok) => {
     servidor = app.listen(0, ok);
   });
   base = `http://127.0.0.1:${servidor.address().port}`;
 });
-after(() => {
-  servidor.close();
+after(async () => {
+  await new Promise((ok) => servidor.close(ok));
   legado.close();
+  await pool.end();
 });
 
 async function chamar(metodo, caminho, tk, extra = {}) {
@@ -156,7 +160,7 @@ test("listas ordenam do mais recente, validam id e limitam em 100", async () => 
   const { db } = await import("../src/db.js");
   for (let i = 10; i < 120; i++) {
     USUARIOS.push({ id: i, nome: `U${i}`, usuario: `u${i}`, foto: "" });
-    db.prepare("INSERT INTO seguidores (seguidor_id, seguido_id) VALUES (?, ?)").run(i, 1);
+    await db.query("INSERT INTO seguidores (seguidor_id, seguido_id) VALUES ($1, $2)", [i, 1]);
   }
   const padrao = await chamar("GET", "/usuarios/1/seguidores");
   assert.equal(padrao.status, 200);
@@ -167,7 +171,7 @@ test("listas ordenam do mais recente, validam id e limitam em 100", async () => 
   assert.equal(acima.status, 200);
   assert.equal(acima.corpo.length, 100);
 
-  db.prepare("DELETE FROM seguidores WHERE seguidor_id >= 10").run();
+  await db.query("DELETE FROM seguidores WHERE seguidor_id >= 10");
   USUARIOS.length = 3;
 });
 

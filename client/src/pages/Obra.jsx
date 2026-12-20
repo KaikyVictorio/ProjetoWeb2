@@ -14,7 +14,6 @@ const POR_LOTE = 10;
 
 const cores = { livro: "#7A81E1", serie: "#b8941f", jogo: "#2aa7b8" };
 const credito = { livro: "Escrito por", serie: "Criada por", jogo: "Desenvolvido por" };
-const emoji = { livro: "📚", serie: "📺", jogo: "🎮" };
 
 function Icone({ nome }) {
   const props = {

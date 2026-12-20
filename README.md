@@ -8,7 +8,7 @@ Cada usuário monta seu perfil, loga obras, escreve reviews, visualiza reviews d
 
 ## Tecnologias
 Front-end: React, React Router, Tailwind CSS <br>
-Back-end: Node.js 22, Express, PostgreSQL, JWT <br>
+Back-end: Node.js 22, Express, PostgreSQL (`pg`; um banco por microsserviço), JWT <br>
 Infraestrutura: Docker
 
 ## Como executar
@@ -22,15 +22,14 @@ git clone https://github.com/KaikyVictorio/ProjetoWeb2.git
 cd ProjetoWeb2
 docker compose up --build
 ```
-Aplicação em http://localhost:5173 (API em http://localhost:3001). O banco fica no volume `dbdata` e sobrevive a reinícios.
+Aplicação em http://localhost:5173 (gateway em http://localhost:3000, monólito em http://localhost:3001). Para ter um admin na demo: `ADMIN_EMAILS=ana@email.com docker compose up`. Roteiro completo da apresentação em [APRESENTACAO.md](APRESENTACAO.md). O banco fica no volume `dbdata` e sobrevive a reinícios.
 
 ### Sem Docker
+Precisa de um PostgreSQL local e de `npm install` em `client`, `server`, `gateway` e `services/*`. Depois:
 ```
-# terminal 1
-cd server && cp .env.example .env && npm install && npm run dev
-# terminal 2
-cd client && npm install && npm run dev
+PG_URL_BASE=postgres://estante:estante@localhost:5432 node scripts/dev-local.mjs
 ```
+O script cria os bancos que faltarem e sobe client, gateway, server e os 4 serviços (aplicação em http://localhost:5173). Para virar admin: `ADMIN_EMAILS=ana@email.com` antes do comando.
 
 ### Dados de exemplo
 Na primeira execução o banco é populado com obras, usuários, logs, listas etc.
@@ -41,6 +40,84 @@ Para começar do zero, apague o volume (`docker compose down -v`) ou a pasta `se
 ```
 cd server && npm test
 ```
+
+## Arquitetura (microsserviços)
+
+O front-end fala só com o **gateway**; ele roteia cada caminho para o serviço dono dos dados. O `server` (monólito) continua dono de usuários, obras, logs e listas, e os serviços extraídos têm **banco PostgreSQL próprio** (nenhum serviço lê o banco de outro).
+
+```
+                         ┌────────────┐
+ navegador ─▶ client ───▶│  gateway   │ :3000   (nginx do client aponta para gateway:3000)
+ (React/nginx)           └─────┬──────┘
+        /api/catalogo/*        │  /api/usuarios/:id/(seguir|seguidores|seguindo)
+        ┌──────────────────────┼───────────────┬──────────────┬───────────────┐
+        ▼                      ▼               ▼              ▼               ▼
+  ┌──────────┐          ┌────────────┐   ┌───────────┐  ┌───────────┐   ┌────────────┐
+  │ catalogo │ :4001    │   social   │   │ favoritos │  │ wishlist  │   │   server   │ :3001
+  │ Open Library        │ :4002      │   │ :4003     │  │ :4004     │   │ (monólito: │
+  │ Jikan, TVmaze,      └─────┬──────┘   └─────┬─────┘  └─────┬─────┘   │ resto de   │
+  │ FreeToGame │                │               │              │         │ /api/*)    │
+  └─────┬──────┘          db: social      db: favoritos  db: wishlist    └─────┬──────┘
+        ▼                                                                  db: estante
+      Redis (cache, X-Cache HIT/MISS)      server ⇄ serviços: /interno/* com x-token-interno
+```
+
+| Serviço | Porta | Responsabilidade | Banco |
+|---|---|---|---|
+| gateway | 3000 | Roteamento; bloqueia `/api/interno/*`; devolve 503 `{ mensagem }` se um serviço cair | — |
+| catalogo | 4001 | Busca em fontes externas (livros, mangás, séries, jogos) com `Promise.allSettled` e cache Redis | Redis (opcional) |
+| social | 4002 | Seguir / seguidores / seguindo | `social` |
+| favoritos | 4003 | Favoritos por usuário | `favoritos` |
+| wishlist | 4004 | Wishlist por usuário | `wishlist` |
+| server | 3001 | Usuários, auth (emite o JWT), obras, logs, listas, rotação | `estante` |
+
+**Regras de integração**
+- Os serviços só validam o JWT (mesmo `JWT_SECRET` do server). Chamadas entre serviços usam o header `x-token-interno` (`INTERNAL_TOKEN`).
+- Em `NODE_ENV=production`, `JWT_SECRET` e `INTERNAL_TOKEN` são **obrigatórios**, com no mínimo 16 caracteres e diferentes do padrão de desenvolvimento; sem isso o serviço não sobe.
+- Quando uma conta ou obra é apagada, o server chama `DELETE /interno/usuarios/:id` e `DELETE /interno/obras/:id` nos serviços para remover os dados órfãos. Se um serviço estiver fora do ar o server segue funcionando e registra o aviso no log.
+- Cache do catálogo: `REDIS_URL` liga o cache (TTL em `CACHE_TTL_SEGUNDOS`, padrão 600). Sem Redis tudo funciona, só sem cache. Respostas parciais (alguma fonte caiu) não são guardadas.
+
+**Bancos no Docker local:** `db/init/01-bancos-dos-servicos.sql` cria `social`, `favoritos` e `wishlist` na primeira subida do volume `dbdata`. Se o volume já existir, crie-os à mão (comando no comentário do arquivo).
+
+**Teste ponta a ponta (sem Docker):** `PG_URL_BASE=postgres://estante:estante@localhost:5432 node scripts/e2e.mjs` sobe gateway + serviços como processos, passa por cadastro, favoritos, wishlist, seguir, catálogo e confere que apagar conta/obra limpa os dados nos três bancos. Com `E2E_PRODUCAO=1` ele imita as imagens `prod` (instala com `npm ci --omit=dev` e sobe com `NODE_ENV=production`). Os dois modos rodam no CI (job `e2e`).
+
+**Tudo de uma vez:** `./scripts/verificar.sh` (lint, build, testes de todos os pacotes e E2E nos dois modos). Para limpar o repositório antes do primeiro push: `./scripts/preparar-repo.sh`.
+
+**Testes:** `npm test` em `server`, `services/social`, `services/favoritos`, `services/wishlist` (precisam de `DATABASE_URL`), `services/catalogo` e `gateway` (sem banco nem rede).
+
+## Deploy (CD)
+
+1. O workflow **CI** roda em `main`/`develop`. Quando passa em `main`, o **CD** (`.github/workflows/cd.yml`) publica as 7 imagens (`target: prod`) no GHCR como `ghcr.io/<dono>/projetoweb2-<nome>` com as tags `latest` e o SHA do commit.
+2. O job `deploy` copia `docker-compose.prod.yml` para `~/estante/` na EC2 e executa `docker compose pull && up -d` por SSH.
+3. **Ligar o CD:** crie a variável de repositório `DEPLOY_ATIVO=true`. Sem ela o CD é ignorado (não falha).
+4. **Secrets** (environment `producao`): `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`.
+5. **Na EC2** (uma vez): instalar Docker + Compose plugin, criar `~/estante/.env` com `JWT_SECRET`, `INTERNAL_TOKEN`, `RDS_HOST`, `RDS_USER`, `RDS_PASSWORD`, e liberar a porta 80.
+6. **RDS (PostgreSQL 16)**: uma instância com um banco por serviço. Liberar a porta 5432 só para o security group da EC2 e criar os bancos uma vez:
+   ```
+   psql "postgres://$RDS_USER:$RDS_PASSWORD@$RDS_HOST:5432/postgres" \
+     -c 'CREATE DATABASE estante' -c 'CREATE DATABASE social' \
+     -c 'CREATE DATABASE favoritos' -c 'CREATE DATABASE wishlist'
+   ```
+   As tabelas são criadas pelos próprios serviços ao subir.
+
+## Painel admin
+
+Rota `/admin` no client (link "Admin" na navbar só para quem é admin), com as abas **Resumo** (totais), **Usuários**, **Obras** e **Auditoria**. A API fica em `/api/admin/*` no monólito e exige `papel = 'admin'`, lido do banco a cada requisição (rebaixar vale na hora).
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/admin/resumo` | Totais de usuários, admins, obras, logs e listas |
+| `GET /api/admin/usuarios?q=&limite=&offset=` | Lista/busca usuários (nome, usuário ou e-mail) |
+| `PATCH /api/admin/usuarios/:id/papel` | `{ papel: "admin" \| "usuario" }`; não vale para a própria conta |
+| `DELETE /api/admin/usuarios/:id` | Apaga a conta; recusa a si mesmo e outros admins (rebaixe antes) |
+| `GET /api/admin/obras?q=&categoria=` | Lista/busca obras |
+| `DELETE /api/admin/obras/:id` | Apaga a obra |
+| `POST /api/admin/limpezas/reenviar` | Dá mais uma rodada de tentativas às limpezas que esgotaram (botão no Resumo) |
+| `GET /api/admin/auditoria` | Histórico das ações administrativas (quem, o quê, quando) |
+
+**Limpeza (RN08):** apagar usuário ou obra pelo painel segue o mesmo caminho das exclusões normais: o monólito apaga e avisa `social`, `favoritos` e `wishlist` (`DELETE /interno/usuarios/:id` e `/interno/obras/:id`), que removem os dados órfãos. O aviso passa por uma **fila durável** (tabela `limpezas_pendentes` no banco do monólito): é gravado antes de ser enviado e, se o serviço estiver fora do ar, reenviado em segundo plano com espera crescente (10s, 20s, 40s... até 1h, máximo de 12 tentativas). Os `DELETE /interno/...` são idempotentes, então reenviar é seguro. A exclusão vale mesmo com o serviço fora do ar, e o Resumo do painel mostra quantas limpezas estão aguardando ou esgotaram as tentativas.
+
+**Como virar admin:** o cadastro nunca concede o papel. Cadastre a conta, ponha o e-mail em `ADMIN_EMAILS` (`server/.env`, ou `.env` da EC2 em produção) e reinicie o server. Depois, admins podem promover outros pelo painel.
 
 ## O que é CRUD no sistema
 | Recurso | Criar | Ler | Atualizar | Excluir |

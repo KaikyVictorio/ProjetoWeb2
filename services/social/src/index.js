@@ -22,16 +22,19 @@ app.post("/usuarios/:id/seguir", exigirLogin, async (req, res) => {
   if (!achados.has(req.usuarioId)) throw new ErroHttp(401, "Faça login para continuar.");
   if (!achados.has(alvo)) throw new ErroHttp(404, "Usuário não encontrado.");
 
-  db.prepare("INSERT OR IGNORE INTO seguidores (seguidor_id, seguido_id) VALUES (?, ?)").run(req.usuarioId, alvo);
+  await db.query(
+    "INSERT INTO seguidores (seguidor_id, seguido_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    [req.usuarioId, alvo]
+  );
   res.status(204).end();
 });
 
 // DELETE /usuarios/:id/seguir  (idempotente)
-app.delete("/usuarios/:id/seguir", exigirLogin, (req, res) => {
-  db.prepare("DELETE FROM seguidores WHERE seguidor_id = ? AND seguido_id = ?").run(
+app.delete("/usuarios/:id/seguir", exigirLogin, async (req, res) => {
+  await db.query("DELETE FROM seguidores WHERE seguidor_id = $1 AND seguido_id = $2", [
     req.usuarioId,
-    idParam(req.params.id, "Usuário")
-  );
+    idParam(req.params.id, "Usuário"),
+  ]);
   res.status(204).end();
 });
 
@@ -40,26 +43,23 @@ async function listar(req, res, { filtro, outro }) {
   const id = idParam(req.params.id, "Usuário");
   const { limite, offset } = paginacao(req.query, 100, 100);
 
-  const ids = db
-    .prepare(
-      `SELECT ${outro} AS id FROM seguidores WHERE ${filtro} = ?
-       ORDER BY criado_em DESC, rowid DESC LIMIT ? OFFSET ?`
+  const ids = (
+    await db.todos(
+      `SELECT ${outro} AS id FROM seguidores WHERE ${filtro} = $1
+       ORDER BY criado_em DESC, ordem DESC LIMIT $2 OFFSET $3`,
+      [id, limite, offset]
     )
-    .all(id, limite, offset)
-    .map((l) => l.id);
+  ).map((l) => l.id);
 
   const porId = new Map((await buscarUsuarios(ids)).map((u) => [u.id, u]));
 
   let euSigo = new Set();
   if (req.usuarioId && ids.length) {
-    euSigo = new Set(
-      db
-        .prepare(
-          `SELECT seguido_id FROM seguidores WHERE seguidor_id = ? AND seguido_id IN (${ids.map(() => "?").join(",")})`
-        )
-        .all(req.usuarioId, ...ids)
-        .map((l) => l.seguido_id)
+    const linhas = await db.todos(
+      "SELECT seguido_id FROM seguidores WHERE seguidor_id = $1 AND seguido_id = ANY($2::int[])",
+      [req.usuarioId, ids]
     );
+    euSigo = new Set(linhas.map((l) => l.seguido_id));
   }
 
   // mantém a ordem (mais recentes primeiro) e descarta contas que já foram apagadas
@@ -83,35 +83,32 @@ app.get("/usuarios/:id/seguindo", loginOpcional, (req, res) =>
 // ---------- Rotas internas (só outros serviços, com x-token-interno) ----------
 
 // GET /interno/contagem/:id?viewer=  -> usado pelo monólito no perfil público
-app.get("/interno/contagem/:id", somenteInterno, (req, res) => {
+app.get("/interno/contagem/:id", somenteInterno, async (req, res) => {
   const id = idParam(req.params.id, "Usuário");
   const viewer = Number(req.query.viewer);
-  const n = (sql, ...p) => db.prepare(sql).get(...p).n;
+  const n = async (sql, ...p) => (await db.um(sql, p)).n;
 
   res.json({
-    seguidores: n("SELECT COUNT(*) AS n FROM seguidores WHERE seguido_id = ?", id),
-    seguindo: n("SELECT COUNT(*) AS n FROM seguidores WHERE seguidor_id = ?", id),
+    seguidores: await n("SELECT COUNT(*)::int AS n FROM seguidores WHERE seguido_id = $1", id),
+    seguindo: await n("SELECT COUNT(*)::int AS n FROM seguidores WHERE seguidor_id = $1", id),
     euSigo:
       Number.isInteger(viewer) && viewer > 0
-        ? n("SELECT COUNT(*) AS n FROM seguidores WHERE seguidor_id = ? AND seguido_id = ?", viewer, id) > 0
+        ? (await n("SELECT COUNT(*)::int AS n FROM seguidores WHERE seguidor_id = $1 AND seguido_id = $2", viewer, id)) > 0
         : false,
   });
 });
 
 // GET /interno/seguindo-ids/:id -> IDs seguidos pelo usuário (usado pelo monólito na Home)
-app.get("/interno/seguindo-ids/:id", somenteInterno, (req, res) => {
+app.get("/interno/seguindo-ids/:id", somenteInterno, async (req, res) => {
   const id = idParam(req.params.id, "Usuário");
-  const ids = db
-    .prepare("SELECT seguido_id AS id FROM seguidores WHERE seguidor_id = ?")
-    .all(id)
-    .map((l) => l.id);
-  res.json({ ids });
+  const linhas = await db.todos("SELECT seguido_id AS id FROM seguidores WHERE seguidor_id = $1", [id]);
+  res.json({ ids: linhas.map((l) => l.id) });
 });
 
 // DELETE /interno/usuarios/:id  -> o monólito avisa que a conta foi apagada
-app.delete("/interno/usuarios/:id", somenteInterno, (req, res) => {
+app.delete("/interno/usuarios/:id", somenteInterno, async (req, res) => {
   const id = idParam(req.params.id, "Usuário");
-  db.prepare("DELETE FROM seguidores WHERE seguidor_id = ? OR seguido_id = ?").run(id, id);
+  await db.query("DELETE FROM seguidores WHERE seguidor_id = $1 OR seguido_id = $1", [id]);
   res.status(204).end();
 });
 

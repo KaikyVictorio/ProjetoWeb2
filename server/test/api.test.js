@@ -17,7 +17,7 @@ let base;
 
 before(async () => {
   await pool.query(
-    "TRUNCATE usuarios, obras, logs, notas, favoritos, wishlist, rotacao, notas_rotacao, listas, lista_obras, seguidores RESTART IDENTITY CASCADE"
+    "TRUNCATE usuarios, auditoria_admin, obras, logs, notas, favoritos, wishlist, rotacao, notas_rotacao, listas, lista_obras, seguidores RESTART IDENTITY CASCADE"
   );
   await popularSeVazio();
   await new Promise((ok) => {
@@ -543,4 +543,143 @@ test("JSON inválido e rota inexistente", async () => {
   const r = await fetch(`${base}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{ruim" });
   assert.equal(r.status, 400);
   assert.equal((await api("GET", "/nao-existe")).status, 404);
+});
+
+// ---------- Painel admin ----------
+test("admin: só quem tem papel admin entra, e o papel não vem do cadastro", async () => {
+  const novo = await api("POST", "/auth/cadastro", { nome_usuario: "chefe", email: "chefe@email.com", senha: "segredo1", papel: "admin" });
+  assert.equal(novo.status, 201);
+  assert.equal(novo.corpo.usuario.papel, "usuario"); // campo "papel" enviado no corpo é ignorado
+  estado.tokenChefe = novo.corpo.token;
+  estado.chefe = novo.corpo.usuario.id;
+
+  assert.equal((await api("GET", "/admin/resumo")).status, 401);
+  assert.equal((await api("GET", "/admin/resumo", null, estado.tokenChefe)).status, 403);
+
+  await pool.query("UPDATE usuarios SET papel = 'admin' WHERE id = $1", [estado.chefe]);
+  const r = await api("GET", "/admin/resumo", null, estado.tokenChefe);
+  assert.equal(r.status, 200);
+  assert.ok(r.corpo.usuarios >= 3 && r.corpo.admins === 1 && r.corpo.obras > 0);
+  assert.equal((await api("GET", "/auth/me", null, estado.tokenChefe)).corpo.usuario.papel, "admin");
+});
+
+test("admin: lista e busca usuários (e obras com filtro)", async () => {
+  const todos = await api("GET", "/admin/usuarios?limite=2", null, estado.tokenChefe);
+  assert.equal(todos.status, 200);
+  assert.equal(todos.corpo.itens.length, 2);
+  assert.ok(todos.corpo.total >= 3);
+  assert.equal(todos.corpo.itens[0].senha_hash, undefined);
+
+  const busca = await api("GET", "/admin/usuarios?q=CHEFE", null, estado.tokenChefe);
+  assert.deepEqual(busca.corpo.itens.map((u) => u.usuario), ["chefe"]);
+
+  const jogos = await api("GET", "/admin/obras?categoria=jogo", null, estado.tokenChefe);
+  assert.ok(jogos.corpo.itens.length > 0 && jogos.corpo.itens.every((o) => o.categoria === "jogo"));
+  assert.equal((await api("GET", "/admin/obras?categoria=xx", null, estado.tokenChefe)).status, 400);
+});
+
+test("admin: promover e rebaixar, com as travas de segurança", async () => {
+  assert.equal((await api("PATCH", `/admin/usuarios/${estado.chefe}/papel`, { papel: "usuario" }, estado.tokenChefe)).status, 400); // a si mesmo
+  assert.equal((await api("PATCH", `/admin/usuarios/${estado.ana}/papel`, { papel: "dono" }, estado.tokenChefe)).status, 400);
+  assert.equal((await api("PATCH", "/admin/usuarios/999999/papel", { papel: "admin" }, estado.tokenChefe)).status, 404);
+
+  assert.equal((await api("PATCH", `/admin/usuarios/${estado.ana}/papel`, { papel: "admin" }, estado.tokenChefe)).status, 200);
+  assert.equal((await api("GET", "/admin/resumo", null, estado.tokenAna)).status, 200);
+
+  // não dá para apagar outro admin sem rebaixar antes
+  assert.equal((await api("DELETE", `/admin/usuarios/${estado.ana}`, null, estado.tokenChefe)).status, 403);
+  assert.equal((await api("PATCH", `/admin/usuarios/${estado.ana}/papel`, { papel: "usuario" }, estado.tokenChefe)).status, 200);
+  assert.equal((await api("GET", "/admin/resumo", null, estado.tokenAna)).status, 403); // vale na hora
+});
+
+test("admin: apagar obra e usuário avisa os serviços e fica na auditoria", async () => {
+  const criada = await api("POST", "/obras", { titulo: "Obra do admin", categoria: "livro", ano: 2001, autor: "Z", generos: ["T"] }, estado.tokenAna);
+  assert.equal(criada.status, 201);
+  const idObra = criada.corpo.id;
+  const vitima = await api("POST", "/auth/cadastro", { nome_usuario: "vitima", email: "vitima@email.com", senha: "segredo1" });
+  const idVitima = vitima.corpo.usuario.id;
+
+  chamadas.length = 0;
+  assert.equal((await api("DELETE", `/admin/obras/${idObra}`, null, estado.tokenAna)).status, 403); // não-admin
+  assert.equal((await api("DELETE", `/admin/obras/${idObra}`, null, estado.tokenChefe)).status, 204);
+  assert.equal((await api("GET", `/obras/${idObra}`)).status, 404);
+  assert.equal((await api("DELETE", `/admin/obras/${idObra}`, null, estado.tokenChefe)).status, 404);
+
+  assert.equal((await api("DELETE", `/admin/usuarios/${estado.chefe}`, null, estado.tokenChefe)).status, 400); // a si mesmo
+  assert.equal((await api("DELETE", `/admin/usuarios/${idVitima}`, null, estado.tokenChefe)).status, 204);
+  assert.equal((await api("GET", `/usuarios/${idVitima}`)).status, 404);
+  assert.equal((await api("GET", "/auth/me", null, vitima.corpo.token)).status, 401);
+
+  await new Promise((ok) => setTimeout(ok, 100));
+  for (const nome of ["favoritos", "wishlist"]) {
+    assert.ok(chamadas.includes(`${nome} DELETE /interno/obras/${idObra}`), `${nome}: aviso de obra apagada`);
+    assert.ok(chamadas.includes(`${nome} DELETE /interno/usuarios/${idVitima}`), `${nome}: aviso de conta apagada`);
+  }
+
+  const log = (await api("GET", "/admin/auditoria", null, estado.tokenChefe)).corpo;
+  const acoes = log.itens.map((i) => `${i.acao}:${i.alvo_tipo}:${i.alvo_id}`);
+  assert.ok(acoes.includes(`apagar:obra:${idObra}`) && acoes.includes(`apagar:usuario:${idVitima}`));
+  assert.ok(acoes.includes(`promover:usuario:${estado.ana}`));
+  assert.equal(log.itens[0].admin_nome, "chefe");
+});
+
+test("ADMIN_EMAILS promove contas existentes ao subir (não no cadastro)", async () => {
+  const { inicializarBanco } = await import("../src/db.js");
+  const r = await api("POST", "/auth/cadastro", { nome_usuario: "futuro", email: "Futuro@Email.com", senha: "segredo1" });
+  process.env.ADMIN_EMAILS = "outro@x.com, futuro@email.com";
+  try {
+    await inicializarBanco();
+  } finally {
+    delete process.env.ADMIN_EMAILS;
+  }
+  assert.equal((await api("GET", "/auth/me", null, r.corpo.token)).corpo.usuario.papel, "admin");
+});
+
+// ---------- Fila durável de limpeza ----------
+test("limpeza: aviso a serviço fora do ar fica na fila e é reenviado quando ele volta", async () => {
+  const { agendarLimpeza, processarPendentes, estadoDaFila, MAX_TENTATIVAS } = await import("../src/limpeza.js");
+  await pool.query("DELETE FROM limpezas_pendentes");
+
+  // serviço "fora do ar": porta sem ninguém ouvindo
+  const original = process.env.FAVORITOS_URL;
+  const morto = http.createServer();
+  await new Promise((ok) => morto.listen(0, ok));
+  const portaMorta = morto.address().port;
+  await new Promise((ok) => morto.close(ok));
+  process.env.FAVORITOS_URL = `http://127.0.0.1:${portaMorta}`;
+
+  assert.equal(await agendarLimpeza("favoritos", "/interno/usuarios/777"), false);
+  let fila = await pool.query("SELECT * FROM limpezas_pendentes");
+  assert.equal(fila.rowCount, 1);
+  assert.equal(fila.rows[0].tentativas, 1);
+  assert.equal((await estadoDaFila()).pendentes, 1);
+
+  // ainda não venceu: nada é reenviado
+  assert.deepEqual(await processarPendentes(), { analisadas: 0, entregues: 0 });
+
+  // serviço volta e o aviso vence: é entregue e sai da fila
+  process.env.FAVORITOS_URL = original;
+  await pool.query("UPDATE limpezas_pendentes SET proxima_em = NOW()");
+  chamadas.length = 0;
+  assert.deepEqual(await processarPendentes(), { analisadas: 1, entregues: 1 });
+  assert.ok(chamadas.includes("favoritos DELETE /interno/usuarios/777"));
+  assert.equal((await pool.query("SELECT 1 FROM limpezas_pendentes")).rowCount, 0);
+
+  // depois de esgotar as tentativas o aviso para de ser reenviado e aparece como "esgotada"
+  await pool.query("INSERT INTO limpezas_pendentes (servico, caminho, tentativas) VALUES ('wishlist', '/interno/obras/1', $1)", [MAX_TENTATIVAS]);
+  assert.deepEqual(await processarPendentes(), { analisadas: 0, entregues: 0 });
+  assert.deepEqual(await estadoDaFila(), { pendentes: 0, esgotadas: 1 });
+  const resumo = await api("GET", "/admin/resumo", null, estado.tokenChefe);
+  assert.deepEqual(resumo.corpo.limpezas, { pendentes: 0, esgotadas: 1 });
+
+  // o admin pode dar mais uma rodada: com o serviço no ar, o aviso esgotado é entregue
+  chamadas.length = 0;
+  assert.equal((await api("POST", "/admin/limpezas/reenviar", {}, estado.tokenAna)).status, 403);
+  const r = await api("POST", "/admin/limpezas/reenviar", {}, estado.tokenChefe);
+  assert.equal(r.status, 200);
+  assert.equal(r.corpo.reiniciadas, 1);
+  assert.equal(r.corpo.entregues, 1);
+  assert.deepEqual(r.corpo.limpezas, { pendentes: 0, esgotadas: 0 });
+  assert.ok(chamadas.includes("wishlist DELETE /interno/obras/1"));
+  await pool.query("DELETE FROM limpezas_pendentes");
 });
