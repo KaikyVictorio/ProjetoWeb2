@@ -1,10 +1,13 @@
 import pg from "pg";
+import { garantirBanco } from "./garantirBanco.js";
 
 const { Pool } = pg;
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL não definida.");
 }
+
+await garantirBanco(process.env.DATABASE_URL);
 
 // Banco PRÓPRIO do serviço: nenhum outro serviço lê ou escreve aqui.
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
