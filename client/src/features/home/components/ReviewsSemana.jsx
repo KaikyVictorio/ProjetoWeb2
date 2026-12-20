@@ -1,24 +1,23 @@
-
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart } from 'lucide-react';
-import Avatar from './Avatar';
+import Avatar from '../../../components/Avatar';
+import Avaliacao from '../../../components/Avaliacao';
 import CoverArt from './CoverArt';
-import Estrelas from './Estrelas';
 import SectionHeader from './SectionHeader';
+import { formatarData } from '../../../utils/data';
 import { ROTAS } from '../homeUtils';
 
-export default function ReviewsSemana({ reviews = [] }) {
+export default function ReviewsSemana({ reviews = [], meuId }) {
   const titleId = useId();
 
   if (!reviews.length) return null;
 
-  const destaques = reviews.slice(0, 4);
+  const destaques = reviews.slice(0, 3);
 
   return (
     <section
       aria-labelledby={titleId}
-      className="space-y-2 text-left [&_h2]:text-lg [&_h2]:sm:text-xl"
+      className="space-y-2 text-left [&_h2]:text-lg [&_h2]:sm:text-xl font-menu!"
     >
       <SectionHeader
         id={titleId}
@@ -27,83 +26,77 @@ export default function ReviewsSemana({ reviews = [] }) {
       />
 
       <div className="divide-y divide-[#e9e9e9] border-y border-[#e9e9e9]">
-        {destaques.map((review) => (
-          <article
-            key={review.id}
-            id={`review-${review.id}`}
-            className="group py-3 first:pt-2 last:pb-2 text-left"
-          >
-            <div className="flex items-start gap-3 sm:gap-4">
+        {destaques.map((review) => {
+          const rotaObra = ROTAS.obra(review.obra);
+          const rotaAutor = ROTAS.perfil(review.usuario.id, meuId);
+          const username = review.usuario.usuario ?? review.usuario.handle;
 
-              {/* CAPA DA OBRA */}
-              <Link
-                to={ROTAS.obra(review.obra)}
-                className="w-[68px] shrink-0 sm:w-[82px]"
-                aria-label={`Ver ${review.obra.titulo}`}
-              >
-                <div className="overflow-hidden rounded-md shadow-[0_2px_7px_rgba(0,0,0,0.13)] transition-transform duration-200 group-hover:-translate-y-0.5">
-                  <CoverArt
-                    obra={review.obra}
-                    compact
-                    className="w-full rounded-md"
-                  />
-                </div>
-              </Link>
+          return (
+            <article
+              key={review.id}
+              className="py-3 first:pt-2 last:pb-2 text-left"
+            >
+              <div className="flex items-start gap-3 sm:gap-4">
 
-              <div className="min-w-0 flex-1 text-left">
-
+                {/* CAPA DA OBRA (clicável) */}
                 <Link
-                  to={ROTAS.obra(review.obra)}
-                  className="hm-serif block text-left text-[14px] font-bold leading-snug text-[#17171a] transition-colors hover:text-neutral-600 sm:text-[15px]"
+                  to={rotaObra}
+                  className="w-[68px] shrink-0 sm:w-[82px]"
+                  aria-label={`Ver ${review.obra.titulo}`}
                 >
-                  {review.obra.titulo}
-                </Link>
-
-                <div className="mt-1 flex justify-start text-left [&_*]:text-left">
-                  <Estrelas nota={review.nota} />
-                </div>
-
-                <Link
-                  to={ROTAS.review(review)}
-                  className="mt-2 block text-left"
-                >
-                  <p className="hm-clamp-3 text-left text-[13px] leading-[1.6] text-[#343434] sm:text-[14px]">
-                    {review.texto}
-                  </p>
-                </Link>
-
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-
-                  <Link
-                    to={ROTAS.perfil(review.usuario.handle)}
-                    className="flex min-w-0 items-center gap-2 text-left transition-opacity hover:opacity-70"
-                  >
-                    <Avatar
-                      user={review.usuario}
-                      size={24}
+                  <div className="overflow-hidden rounded-md shadow-[0_2px_7px_rgba(0,0,0,0.13)] transition-transform duration-200 hover:-translate-y-0.5">
+                    <CoverArt
+                      obra={review.obra}
+                      compact
+                      className="w-full rounded-md"
                     />
+                  </div>
+                </Link>
 
-                    <span className="hm-mono truncate text-[10px] font-semibold text-neutral-600 sm:text-xs">
-                      @{review.usuario.handle}
-                    </span>
+                <div className="min-w-0 flex-1 text-left">
+
+                  {/* TÍTULO DA OBRA (clicável) */}
+                  <Link
+                    to={rotaObra}
+                    className="font-menu inline-block text-left text-[17px]! font-bold leading-snug text-[#17171a] transition-colors hover:text-neutral-600 sm:text-[15px]"
+                  >
+                    {review.obra.titulo}
                   </Link>
 
-                  <span
-                    className="hm-mono inline-flex shrink-0 items-center gap-1.5 text-xs text-neutral-500"
-                    aria-label={`${review.curtidas} curtidas`}
-                  >
-                    <Heart
-                      size={13}
-                      strokeWidth={1.8}
+                  <div className="mt-1 flex items-center gap-2 text-left">
+                    {review.nota > 0 && <Avaliacao valor={review.nota} tamanho={18} />}
+                    {review.data && (
+                      <span className="hm-mono text-[11px] text-neutral-500">
+                        {formatarData(review.data)}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* CONTEÚDO DA REVIEW (somente visual) */}
+                  <p className="hm-clamp-3 mt-2 font-mono text-left text-[14px] leading-[1.65] text-[#444444] sm:text-[15px]">
+                    {review.texto}
+                  </p>
+
+                  {/* USUÁRIO (apenas @username clicável) */}
+                  <div className="mt-2 flex items-center gap-2">
+                    <Avatar
+                      src={review.usuario.foto}
+                      nome={review.usuario.nome || username}
+                      className="h-6 w-6 shrink-0 border border-black/10"
                     />
-                    {review.curtidas}
-                  </span>
+                    <Link
+                      to={rotaAutor}
+                      className="hm-mono truncate text-[10px] font-semibold text-neutral-600 transition-opacity hover:underline sm:text-xs"
+                    >
+                      @{username}
+                    </Link>
+                  </div>
 
                 </div>
               </div>
-            </div>
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </div>
     </section>
   );

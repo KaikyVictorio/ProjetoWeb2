@@ -3,7 +3,7 @@ import { db } from "../db.js";
 import { exigirLogin, loginOpcional } from "../auth.js";
 import { logJson, notaRotacaoJson, obraResumo, SELECT_LOG, SELECT_NOTA_ROTACAO, usuarioBasico, usuarioCompleto } from "../serializers.js";
 import { favoritos, wishlist, wishlistRecentes } from "../colecoes.js";
-import { contagens, removerUsuario } from "../social.js";
+import { contagens, removerUsuario, seguindoIds } from "../social.js";
 import { ErroHttp, idParam, like, paginacao, texto } from "../util.js";
 import multer from "multer";
 import path from "node:path";
@@ -78,6 +78,134 @@ router.delete("/me", exigirLogin, async (req, res) => {
   favoritos.removerUsuario(req.usuario.id);
   wishlist.removerUsuario(req.usuario.id);
   res.status(204).end();
+});
+
+// GET /api/usuarios/me/atividade-amigos?limite=7  (últimas atividades em até 2 meses de quem eu sigo)
+router.get("/me/atividade-amigos", exigirLogin, async (req, res) => {
+  const { limite } = paginacao(req.query, 7, 50);
+  const ids = await seguindoIds(req.usuario.id);
+
+  // Usa os IDs ao vivo do serviço social; se ele estiver fora do ar, consulta a tabela local
+  let filtroUsuarios;
+  let params;
+  if (ids !== null) {
+    if (ids.length === 0) return res.json([]);
+    filtroUsuarios = "usuario_id = ANY($1::int[])";
+    params = [ids, limite];
+  } else {
+    filtroUsuarios = "usuario_id IN (SELECT seguido_id FROM seguidores WHERE seguidor_id = $1)";
+    params = [req.usuario.id, limite];
+  }
+
+  // Para logs antigos (ex.: seed), usa l.data; para logs de hoje, preserva o horário exato de l.criado_em
+  const dataLog = `
+    CASE
+      WHEN l.data = l.criado_em::date
+        OR l.data = (l.criado_em AT TIME ZONE 'America/Sao_Paulo')::date
+      THEN l.criado_em
+      ELSE (l.data + TIME '12:00') AT TIME ZONE 'UTC'
+    END
+  `;
+
+  const linhas = await db.todos(
+    `WITH eventos AS (
+       SELECT
+         'finalizou-' || l.id AS id,
+         'finalizou' AS tipo,
+         ${dataLog} AS em,
+         NULL::double precision AS nota,
+         l.usuario_id,
+         l.obra_id,
+         NULL::int AS lista_id,
+         NULL::text AS lista_titulo
+       FROM logs l
+       WHERE l.${filtroUsuarios}
+
+       UNION ALL
+
+       SELECT
+         'avaliacao-' || l.id AS id,
+         'avaliacao' AS tipo,
+         ${dataLog} AS em,
+         l.nota AS nota,
+         l.usuario_id,
+         l.obra_id,
+         NULL::int AS lista_id,
+         NULL::text AS lista_titulo
+       FROM logs l
+       WHERE l.nota > 0 AND l.${filtroUsuarios}
+
+       UNION ALL
+
+       SELECT
+         'lista-' || li.id AS id,
+         'lista' AS tipo,
+         li.criado_em AS em,
+         NULL::double precision AS nota,
+         li.usuario_id,
+         NULL::int AS obra_id,
+         li.id AS lista_id,
+         li.titulo AS lista_titulo
+       FROM listas li
+       WHERE li.${filtroUsuarios}
+
+       UNION ALL
+
+       SELECT
+         'rotacao-' || r.usuario_id || '-' || r.obra_id AS id,
+         'rotacao' AS tipo,
+         r.criado_em AS em,
+         NULL::double precision AS nota,
+         r.usuario_id,
+         r.obra_id,
+         NULL::int AS lista_id,
+         NULL::text AS lista_titulo
+       FROM rotacao r
+       WHERE r.${filtroUsuarios}
+     )
+     SELECT e.id, e.tipo, e.em, e.nota, e.lista_id, e.lista_titulo,
+            u.id AS u_id, u.nome AS u_nome, u.usuario AS u_usuario, u.foto AS u_foto,
+            o.id AS o_id, o.titulo AS o_titulo, o.categoria AS o_tipo, o.imagem AS o_capa
+     FROM eventos e
+     JOIN usuarios u ON u.id = e.usuario_id
+     LEFT JOIN obras o ON o.id = e.obra_id
+     WHERE e.em >= NOW() - INTERVAL '2 months'
+     ORDER BY e.em DESC, e.tipo ASC, e.id DESC
+     LIMIT $2`,
+    params
+  );
+
+  const resposta = linhas.map((r) => {
+    const item = {
+      id: r.id,
+      tipo: r.tipo,
+      em: r.em instanceof Date ? r.em.toISOString() : r.em,
+      usuario: {
+        id: r.u_id,
+        nome: r.u_nome,
+        usuario: r.u_usuario,
+        foto: r.u_foto || "",
+      },
+    };
+    if (r.tipo === "avaliacao") item.nota = r.nota;
+    if (r.o_id !== null) {
+      item.obra = {
+        id: r.o_id,
+        titulo: r.o_titulo,
+        tipo: r.o_tipo,
+        capa: r.o_capa || null,
+      };
+    }
+    if (r.lista_id !== null) {
+      item.lista = {
+        id: r.lista_id,
+        titulo: r.lista_titulo,
+      };
+    }
+    return item;
+  });
+
+  res.json(resposta);
 });
 
 // GET /api/usuarios/:id  (perfil público; seguidores/seguindo/euSigo vêm do serviço social)

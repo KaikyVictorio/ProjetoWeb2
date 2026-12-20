@@ -80,6 +80,38 @@ export async function buscarLog(id, executor = db) {
   return linha ? logJson(linha) : null;
 }
 
+// Consulta e formato enxuto usados pela Home (reviews recentes e atividade de amigos)
+export const SELECT_LOG_HOME = `
+  SELECT l.id, l.nota, l.texto, l.spoiler, l.data, l.criado_em,
+         u.id AS u_id, u.nome AS u_nome, u.usuario AS u_usuario, u.foto AS u_foto,
+         o.id AS o_id, o.titulo AS o_titulo, o.ano AS o_ano, o.categoria AS o_categoria, o.imagem AS o_imagem
+  FROM logs l
+  JOIN usuarios u ON u.id = l.usuario_id
+  JOIN obras o ON o.id = l.obra_id
+`;
+
+export const logHomeJson = (r) => ({
+  id: r.id,
+  nota: r.nota,
+  texto: r.texto,
+  spoiler: Boolean(r.spoiler),
+  data: r.data instanceof Date ? r.data.toISOString().slice(0, 10) : r.data,
+  criadoEm: r.criado_em instanceof Date ? r.criado_em.toISOString() : r.criado_em,
+  usuario: {
+    id: r.u_id,
+    nome: r.u_nome,
+    usuario: r.u_usuario,
+    foto: r.u_foto || "",
+  },
+  obra: {
+    id: r.o_id,
+    titulo: r.o_titulo,
+    ano: r.o_ano,
+    tipo: r.o_categoria,
+    capa: r.o_imagem || null,
+  },
+});
+
 export const SELECT_NOTA_ROTACAO = `
   SELECT nr.*, u.usuario AS u_usuario,
          o.titulo AS o_titulo, o.ano AS o_ano, o.categoria AS o_categoria

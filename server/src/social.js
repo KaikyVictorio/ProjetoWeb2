@@ -23,6 +23,17 @@ export async function contagens(usuarioId, visitanteId) {
   }
 }
 
+// IDs dos usuários seguidos (retorna null se o serviço social estiver fora do ar)
+export async function seguindoIds(usuarioId) {
+  try {
+    const { ids } = await chamar(`/interno/seguindo-ids/${usuarioId}`);
+    return Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : null;
+  } catch (erro) {
+    console.warn(`[social] indisponível ao listar seguindo: ${erro.message}`);
+    return null;
+  }
+}
+
 // Conta apagada: pede para o serviço social limpar as relações dela (sem travar a resposta)
 export function removerUsuario(usuarioId) {
   chamar(`/interno/usuarios/${usuarioId}`, { method: "DELETE" }).catch((erro) =>

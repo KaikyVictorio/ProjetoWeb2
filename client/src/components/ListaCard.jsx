@@ -1,3 +1,4 @@
+
 import { Link } from "react-router-dom";
 import Avatar from "./Avatar"
 
@@ -6,17 +7,17 @@ const MAX_CAPAS = 4;
 
 export default function ListaCard({ lista }) {
   const obras = lista.obras.slice(0, MAX_CAPAS);
-const larguraCapa = `calc((100% + ${SOBREPOSICAO * (MAX_CAPAS - 1)}px) / ${MAX_CAPAS})`;
+  const larguraCapa = `calc((100% + ${SOBREPOSICAO * (MAX_CAPAS - 1)}px) / ${MAX_CAPAS})`;
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-[18px] border-[2px] border-neutral-200 bg-white text-left ">
+    <article className="group flex flex-col overflow-hidden rounded-[18px] bg-white text-left">
       <div className="flex items-center gap-1.5 py-0" aria-hidden="true">
       </div>
 
       <Link
         to={`/listas/${lista.id}`}
         aria-label={lista.titulo}
-        className="block px-2.5 pb-[18px] pt-4"
+        className="block px-2.5 pb-2 pt-2"
       >
         <div className="flex">
           {obras.length === 0 ? (
@@ -32,7 +33,14 @@ const larguraCapa = `calc((100% + ${SOBREPOSICAO * (MAX_CAPAS - 1)}px) / ${MAX_C
                 style={{ width: larguraCapa, marginLeft: i === 0 ? 0 : -SOBREPOSICAO }}
               >
                 {o.imagem && (
-                  <img src={o.imagem} alt="" className="h-full w-full object-cover" />
+                  <img
+                    src={o.imagem}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
                 )}
               </div>
             ))
@@ -40,7 +48,7 @@ const larguraCapa = `calc((100% + ${SOBREPOSICAO * (MAX_CAPAS - 1)}px) / ${MAX_C
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2 px-[18px] pb-[18px] pt-4 line-clamp-2 break-words">
+      <div className="flex flex-1 flex-col gap-1 px-[18px] pb-[18px] pt-1 line-clamp-2 break-words">
         <Link to={`/listas/${lista.id}`}>
           <h3 className="font-menu text-2xl font-extrabold leading-[1.1] tracking-tight">
             <span className="line-clamp-2 break-words">
@@ -50,7 +58,9 @@ const larguraCapa = `calc((100% + ${SOBREPOSICAO * (MAX_CAPAS - 1)}px) / ${MAX_C
         </Link>
 
         {lista.descricao && (
-          <p className="font-menu text-[18px] leading-relaxed line-clamp-3 break-words">{lista.descricao}</p>
+          <p className="font-menu text-[16px] leading-relaxed text-neutral-700 line-clamp-3 break-words">
+            {lista.descricao}
+          </p>
         )}
 
         <div className="mt-auto flex items-center gap-2.5 border-t-[1.5px] border-dashed border-[#c3c9d6] pt-3">

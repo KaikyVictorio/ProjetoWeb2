@@ -1,11 +1,13 @@
-
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import './home.css';
 import useHome from './useHome';
-import { setWishlist } from './api/homeService';
+import { importarObraCatalogo, setWishlist } from './api/homeService';
 import { ROTAS, chaveObra } from './homeUtils';
+import { useAuth } from '../../context/AuthContext';
+import { useLogs } from '../../context/LogsContext';
+import { Carregando, MensagemErro } from '../../components/Estado';
 import Hero from './components/Hero';
-import HomeSkeleton from './components/HomeSkeleton';
 import ListasDestaque from './components/ListasDestaque';
 import ReviewsSemana from './components/ReviewsSemana';
 import SecaoCarrossel from './components/SecaoCarrossel';
@@ -28,42 +30,81 @@ function useFontesDaHome() {
 export default function HomePage() {
   useFontesDaHome();
 
-  const { data, loading, error, reload } = useHome();
+  const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const { versao } = useLogs();
+  const { catalogo, listas, reviews, amigos, resumo } = useHome(usuario?.id, versao);
+
   const [overrides, setOverrides] = useState(() => new Map());
+  const [importandoId, setImportandoId] = useState(null);
+  const [idsImportados, setIdsImportados] = useState(() => new Map());
+  const [erroAcao, setErroAcao] = useState('');
+
+  // Aplica ids recém-importados sobre as obras do catálogo
+  const aplicarLocais = useCallback(
+    (lista = []) => {
+      if (idsImportados.size === 0) return lista;
+      return lista.map((o) => {
+        const localId = o.localId ?? idsImportados.get(o.id);
+        return localId ? { ...o, localId } : o;
+      });
+    },
+    [idsImportados]
+  );
+
+  const dadosCatalogo = catalogo.dados;
+  const emAlta = useMemo(() => aplicarLocais(dadosCatalogo?.emAlta), [dadosCatalogo, aplicarLocais]);
+  const livros = useMemo(() => aplicarLocais(dadosCatalogo?.destaques?.livros), [dadosCatalogo, aplicarLocais]);
+  const series = useMemo(() => aplicarLocais(dadosCatalogo?.destaques?.series), [dadosCatalogo, aplicarLocais]);
+  const jogos = useMemo(() => aplicarLocais(dadosCatalogo?.destaques?.jogos), [dadosCatalogo, aplicarLocais]);
 
   const wishlistInicial = useMemo(() => {
-    if (!data) return new Set();
-
-    const todas = [
-      ...data.emAlta,
-      ...data.destaques.livros,
-      ...data.destaques.series,
-      ...data.destaques.jogos,
-    ];
-
+    const todas = [...emAlta, ...livros, ...series, ...jogos];
     return new Set(todas.filter((o) => o.naWishlist).map(chaveObra));
-  }, [data]);
+  }, [emAlta, livros, series, jogos]);
 
   const wishlist = useMemo(() => {
     if (overrides.size === 0) return wishlistInicial;
-
     const merged = new Set(wishlistInicial);
-
     for (const [k, v] of overrides) {
       if (v) merged.add(k);
       else merged.delete(k);
     }
-
     return merged;
   }, [wishlistInicial, overrides]);
 
-  const recarregar = useCallback(() => {
-    setOverrides(new Map());
-    reload();
-  }, [reload]);
+  const abrirObra = useCallback(
+    async (obra) => {
+      if (obra.localId) {
+        navigate(ROTAS.obra(obra));
+        return;
+      }
+      if (!usuario) {
+        navigate(ROTAS.login);
+        return;
+      }
+      const chave = chaveObra(obra);
+      setErroAcao('');
+      setImportandoId(chave);
+      try {
+        const importada = await importarObraCatalogo(obra);
+        setIdsImportados((prev) => new Map(prev).set(obra.id, importada.id));
+        navigate(`/obras/${importada.id}`);
+      } catch (e) {
+        setErroAcao(e.message);
+      } finally {
+        setImportandoId(null);
+      }
+    },
+    [navigate, usuario]
+  );
 
   const alternarWishlist = useCallback(
     async (obra) => {
+      if (!usuario) {
+        navigate(ROTAS.login);
+        return;
+      }
       const chave = chaveObra(obra);
       const ativar = !wishlist.has(chave);
 
@@ -74,170 +115,114 @@ export default function HomePage() {
           return novo;
         });
 
+      setErroAcao('');
       aplicar(ativar);
-
       try {
         await setWishlist(obra, ativar);
       } catch (e) {
-        console.error('[home] não foi possível atualizar a wishlist:', e);
+        setErroAcao(e.message);
         aplicar(!ativar);
       }
     },
-    [wishlist],
+    [navigate, usuario, wishlist]
   );
 
-  const atividadesAmigos = [
-    {
-      id: 'atividade-1',
-      tipo: 'avaliacao',
-      em: new Date(Date.now() - 2 * 60 * 60 * 1000),
-      nota: 5,
-      usuario: {
-        id: 'ana',
-        nome: 'ana_reads',
-        username: 'ana_reads',
-      },
-      obra: {
-        id: 'obra-1',
-        titulo: 'Duna',
-        tipo: 'livro',
-      },
-    },
-    {
-      id: 'atividade-2',
-      tipo: 'lista',
-      em: new Date(Date.now() - 5 * 60 * 60 * 1000),
-      usuario: {
-        id: 'pedro',
-        nome: 'pedro.jpg',
-        username: 'pedro.jpg',
-      },
-      lista: {
-        id: 'lista-1',
-        titulo: 'Jogos para zerar nas férias',
-      },
-      obra: {},
-    },
-    {
-      id: 'atividade-3',
-      tipo: 'finalizou',
-      em: new Date(Date.now() - 24 * 60 * 60 * 1000),
-      usuario: {
-        id: 'marina',
-        nome: 'marina.exe',
-        username: 'marina.exe',
-      },
-      obra: {
-        id: 'obra-2',
-        titulo: 'Hollow Knight',
-        tipo: 'jogo',
-      },
-    },
-    {
-      id: 'atividade-4',
-      tipo: 'rotacao',
-      em: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
-      usuario: {
-        id: 'lucas',
-        nome: 'lucasfilms',
-        username: 'lucasfilms',
-      },
-      obra: {
-        id: 'obra-3',
-        titulo: 'Breaking Bad',
-        tipo: 'serie',
-      },
-    },
-  ];
+  const estatisticas = resumo.dados?.estatisticas;
+  const atividadesAmigos = amigos.dados ?? [];
 
   return (
     <div className="home-root bg-white">
-      <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1450px] px-4 py-6 sm:px-6 lg:px-8">
+        <div className="space-y-8">
 
-        {loading && <HomeSkeleton />}
+          {/* HERO: largura total da main + sidebar */}
+          <section className="w-full min-w-0">
+            <Hero />
+          </section>
 
-        {!loading && error && (
-          <div className="mx-auto max-w-md rounded-2xl border border-[#e3e3e3] p-8 text-center">
-            <p className="hm-serif text-xl font-bold">
-              Não conseguimos carregar a página inicial.
-            </p>
+          {/* CONTEÚDO + SIDEBAR */}
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <main className="min-w-0 space-y-8">
+              {erroAcao && <MensagemErro erro={erroAcao} />}
 
-            <p className="mt-2 text-sm text-neutral-600">
-              Verifique sua conexão e tente de novo.
-            </p>
+              {catalogo.erro && (
+                <MensagemErro erro={catalogo.erro} onTentarDeNovo={catalogo.recarregar} />
+              )}
+              {catalogo.carregando && !dadosCatalogo && <Carregando />}
 
-            <button
-              type="button"
-              onClick={recarregar}
-              className="mt-5 rounded-lg border border-[#17171a] bg-[#F8C93E] px-4 py-2 text-sm font-semibold shadow-[0_2px_0_#17171a]"
-            >
-              Tentar novamente
-            </button>
+              {dadosCatalogo && (
+                <>
+                  <SecaoCarrossel
+                    titulo="Em alta"
+                    icon="star"
+                    obras={emAlta}
+                    wishlist={wishlist}
+                    onToggleWishlist={alternarWishlist}
+                    onAbrirObra={abrirObra}
+                    importandoId={importandoId}
+                  />
+
+                  <SecaoCarrossel
+                    titulo="Destaques em livros"
+                    icon="book"
+                    obras={livros}
+                    wishlist={wishlist}
+                    onToggleWishlist={alternarWishlist}
+                    onAbrirObra={abrirObra}
+                    importandoId={importandoId}
+                  />
+
+                  <SecaoCarrossel
+                    titulo="Destaques em séries"
+                    icon="tv"
+                    obras={series}
+                    wishlist={wishlist}
+                    onToggleWishlist={alternarWishlist}
+                    onAbrirObra={abrirObra}
+                    importandoId={importandoId}
+                  />
+
+                  <SecaoCarrossel
+                    titulo="Destaques em jogos"
+                    icon="gamepad"
+                    obras={jogos}
+                    wishlist={wishlist}
+                    onToggleWishlist={alternarWishlist}
+                    onAbrirObra={abrirObra}
+                    importandoId={importandoId}
+                  />
+                </>
+              )}
+
+              {listas.erro && (
+                <MensagemErro erro={listas.erro} onTentarDeNovo={listas.recarregar} />
+              )}
+              {!listas.erro && listas.dados?.length > 0 && (
+                <ListasDestaque listas={listas.dados} meuId={usuario?.id} />
+              )}
+
+              {reviews.erro && (
+                <MensagemErro erro={reviews.erro} onTentarDeNovo={reviews.recarregar} />
+              )}
+              {!reviews.erro && reviews.dados?.length > 0 && (
+                <ReviewsSemana reviews={reviews.dados} meuId={usuario?.id} />
+              )}
+            </main>
+
+            <aside className="min-w-0 space-y-5 lg:top-24 lg:self-start items-start">
+              <SidebarDireita
+                estatisticas={estatisticas}
+                carregandoResumo={resumo.carregando}
+                erroResumo={resumo.erro}
+                onRecarregarResumo={resumo.recarregar}
+                atividadesAmigos={atividadesAmigos}
+                carregandoAmigos={amigos.carregando}
+                erroAmigos={amigos.erro}
+                onRecarregarAmigos={amigos.recarregar}
+              />
+            </aside>
           </div>
-        )}
-
-        {!loading && data && (
-          <div className="space-y-8">
-
-            {/* HERO: largura total da main + sidebar */}
-            <section className="w-full min-w-0">
-              <Hero />
-            </section>
-
-            {/* CONTEÚDO + SIDEBAR */}
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-
-              <main className="min-w-0 space-y-8">
-
-                <SecaoCarrossel
-                  titulo="Em alta"
-                  icon="star"
-                  obras={data.emAlta}
-                  wishlist={wishlist}
-                  onToggleWishlist={alternarWishlist}
-                />
-
-                <SecaoCarrossel
-                  titulo="Destaques em livros"
-                  icon="book"
-                  obras={data.destaques.livros}
-                  wishlist={wishlist}
-                  onToggleWishlist={alternarWishlist}
-                />
-
-                <SecaoCarrossel
-                  titulo="Destaques em séries"
-                  icon="tv"
-                  obras={data.destaques.series}
-                  wishlist={wishlist}
-                  onToggleWishlist={alternarWishlist}
-                />
-
-                <SecaoCarrossel
-                  titulo="Destaques em jogos"
-                  icon="gamepad"
-                  obras={data.destaques.jogos}
-                  wishlist={wishlist}
-                  onToggleWishlist={alternarWishlist}
-                />
-
-                <ListasDestaque listas={data.listas} />
-
-                <ReviewsSemana reviews={data.reviews} />
-
-              </main>
-
-              {/* SIDEBAR: começa alinhada com Em Alta */}
-              <aside className="min-w-0 space-y-5 lg:top-24 lg:self-start items-start">
-                <SidebarDireita
-                  me={data.me}
-                  atividadesAmigos={atividadesAmigos}
-                />
-              </aside>
-
-            </div>
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

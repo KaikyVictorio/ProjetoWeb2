@@ -98,6 +98,16 @@ app.get("/interno/contagem/:id", somenteInterno, (req, res) => {
   });
 });
 
+// GET /interno/seguindo-ids/:id -> IDs seguidos pelo usuário (usado pelo monólito na Home)
+app.get("/interno/seguindo-ids/:id", somenteInterno, (req, res) => {
+  const id = idParam(req.params.id, "Usuário");
+  const ids = db
+    .prepare("SELECT seguido_id AS id FROM seguidores WHERE seguidor_id = ?")
+    .all(id)
+    .map((l) => l.id);
+  res.json({ ids });
+});
+
 // DELETE /interno/usuarios/:id  -> o monólito avisa que a conta foi apagada
 app.delete("/interno/usuarios/:id", somenteInterno, (req, res) => {
   const id = idParam(req.params.id, "Usuário");

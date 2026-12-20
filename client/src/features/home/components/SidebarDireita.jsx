@@ -1,29 +1,23 @@
-
 import { Link } from "react-router-dom";
-
 import {
   Zap,
   ArrowRight,
-  Star,
   BookOpen,
   Gamepad2,
   Tv,
+  ChartNoAxesColumnIncreasing,
 } from "lucide-react";
 
 import Avatar from "../../../components/Avatar";
+import Avaliacao from "../../../components/Avaliacao";
+import Card from "../../../components/Card";
+import Estatisticas from "../../../components/Estatisticas";
+import { Carregando, MensagemErro } from "../../../components/Estado";
 import CoverArt from "./CoverArt";
-
-import { tempoRelativo } from "../homeUtils";
+import { ROTAS, tempoRelativo } from "../homeUtils";
 import { useAuth } from "../../../context/AuthContext";
 
 const PAINEL = "rounded-2xl border border-[#e3e3e3] bg-white";
-
-const ROTAS = {
-  login: "/login",
-  obra: (o) => `/obras/${o.id}`,
-  lista: (l) => `/listas/${l.id}`,
-  perfil: (u, meuId) => (u.id === meuId ? "/perfil" : `/usuarios/${u.id}`),
-};
 
 const TIPOS = {
   livro: { label: "Livro", icon: BookOpen },
@@ -31,34 +25,11 @@ const TIPOS = {
   jogo: { label: "Jogo", icon: Gamepad2 },
 };
 
-function Estrelas({ nota = 0 }) {
-  return (
-    <div
-      className="flex items-center gap-0.5"
-      aria-label={`Avaliação: ${nota} de 5 estrelas`}
-    >
-      {Array.from({ length: 5 }, (_, i) => (
-        <Star
-          key={i}
-          size={15}
-          strokeWidth={1.8}
-          className={
-            i < Math.round(nota)
-              ? "fill-[#F5C542] text-[#E2AA16]"
-              : "text-neutral-300"
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
 function IconeTipo({ tipo }) {
   const config = TIPOS[tipo?.toLowerCase()];
   if (!config) return null;
 
   const Icone = config.icon;
-
   return (
     <Icone
       size={14}
@@ -107,7 +78,7 @@ function DescricaoAtividade({ atividade }) {
               </Link>
             ) : null}
           </p>
-          <Estrelas nota={atividade.nota} />
+          <Avaliacao valor={atividade.nota ?? 0} tamanho={15} />
         </>
       );
 
@@ -147,7 +118,7 @@ function DescricaoAtividade({ atividade }) {
     case "rotacao":
       return (
         <p className="font-menu text-[15px] leading-snug text-neutral-600">
-          começou a acompanhar{" "}
+          começou {" "}
           {obra && (
             <Link
               to={ROTAS.obra(obra)}
@@ -169,7 +140,8 @@ function AtividadeAmigo({ atividade, meuId }) {
   const { usuario, obra } = atividade;
   if (!usuario) return null;
 
-  const rotaPerfil = ROTAS.perfil(usuario, meuId);
+  const rotaPerfil = ROTAS.perfil(usuario.id, meuId);
+  const nome = usuario.nome || usuario.usuario;
 
   return (
     <li className="py-2.5 first:pt-1 last:pb-1">
@@ -177,13 +149,12 @@ function AtividadeAmigo({ atividade, meuId }) {
         <Link
           to={rotaPerfil}
           className="mt-1 w-12 shrink-0"
-          aria-label={`Ver perfil de ${usuario.nome}`}
+          aria-label={`Ver perfil de ${nome}`}
         >
           <Avatar
-            user={usuario}
             src={usuario.foto}
-            alt={usuario.nome}
-            size={48}
+            nome={nome}
+            className="h-12 w-12 border border-black/10"
           />
         </Link>
 
@@ -203,7 +174,7 @@ function AtividadeAmigo({ atividade, meuId }) {
               to={rotaPerfil}
               className="font-bold text-black hover:underline"
             >
-              {usuario.nome}
+              {nome}
             </Link>
           </p>
 
@@ -220,21 +191,8 @@ function AtividadeAmigo({ atividade, meuId }) {
   );
 }
 
-function AtividadeAmigos({ atividades = [], meuId }) {
-  const limite = 30 * 24 * 60 * 60 * 1000;
-  const agora = Date.now();
-
-  const recentes = atividades
-    .filter((a) => {
-      const data = new Date(a.em).getTime();
-      return (
-        Number.isFinite(data) &&
-        agora - data >= 0 &&
-        agora - data <= limite
-      );
-    })
-    .sort((a, b) => new Date(b.em).getTime() - new Date(a.em).getTime())
-    .slice(0, 10);
+function AtividadeAmigos({ atividades = [], carregando, erro, onRecarregar, meuId }) {
+  const visiveis = atividades.slice(0, 7);
 
   return (
     <section className={PAINEL}>
@@ -245,15 +203,23 @@ function AtividadeAmigos({ atividades = [], meuId }) {
         </h3>
       </header>
 
-      {recentes.length === 0 ? (
+      {erro ? (
+        <div className="px-4">
+          <MensagemErro erro={erro} onTentarDeNovo={onRecarregar} />
+        </div>
+      ) : carregando && visiveis.length === 0 ? (
+        <div className="px-4">
+          <Carregando />
+        </div>
+      ) : visiveis.length === 0 ? (
         <div className="px-4 py-6 text-left">
           <p className="font-menu text-sm font-semibold text-neutral-800">
-            Poxa, parece que seus amigos ainda não logaram nada esse mês.
+            Poxa, parece que nenhum dos seus amigos logou recentemente. :(
           </p>
         </div>
       ) : (
         <ul className="divide-y divide-[#f0f0f0] px-4 py-3">
-          {recentes.map((atividade) => (
+          {visiveis.map((atividade) => (
             <AtividadeAmigo
               key={atividade.id}
               atividade={atividade}
@@ -287,22 +253,54 @@ function ConvitePerfil() {
   );
 }
 
-
-export default function SidebarDireita({ atividadesAmigos = [] }) {
+export default function SidebarDireita({
+  estatisticas,
+  carregandoResumo,
+  erroResumo,
+  onRecarregarResumo,
+  atividadesAmigos = [],
+  carregandoAmigos,
+  erroAmigos,
+  onRecarregarAmigos,
+}) {
   const { usuario: me } = useAuth();
 
-  return (
-    <aside className="sticky top-6 self-start">
-      {!me ? (
+  if (!me) {
+    return (
+      <div className="sticky top-6 self-start">
         <ConvitePerfil />
-      ) : (
-        <div className="space-y-4">
-          <AtividadeAmigos
-            atividades={atividadesAmigos}
-            meuId={me.id}
-          />
-        </div>
+      </div>
+    );
+  }
+
+  const temStats = Array.isArray(estatisticas) && estatisticas.length > 0;
+
+  return (
+    <div className="sticky top-6 space-y-4 self-start">
+      {(carregandoResumo || erroResumo || temStats) && (
+        <Card
+          titulo={
+            <span className="flex items-center gap-2">
+              <ChartNoAxesColumnIncreasing size={19} strokeWidth={1.8} />
+              Estatísticas
+            </span>
+          }
+        >
+          {erroResumo && (
+            <MensagemErro erro={erroResumo} onTentarDeNovo={onRecarregarResumo} />
+          )}
+          {carregandoResumo && !temStats && !erroResumo && <Carregando />}
+          {temStats && <Estatisticas estatisticas={estatisticas} />}
+        </Card>
       )}
-    </aside>
+
+      <AtividadeAmigos
+        atividades={atividadesAmigos}
+        carregando={carregandoAmigos}
+        erro={erroAmigos}
+        onRecarregar={onRecarregarAmigos}
+        meuId={me.id}
+      />
+    </div>
   );
 }

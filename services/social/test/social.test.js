@@ -121,6 +121,9 @@ test("rotas internas exigem token e contam certo", async () => {
   assert.deepEqual(c.corpo, { seguidores: 1, seguindo: 0, euSigo: true });
   assert.equal((await chamar("GET", "/interno/contagem/1?viewer=2", null, h)).corpo.euSigo, false);
 
+  assert.equal((await chamar("GET", "/interno/seguindo-ids/3")).status, 401);
+  assert.deepEqual((await chamar("GET", "/interno/seguindo-ids/3", null, h)).corpo, { ids: [1] });
+
   // conta da Carla (3) apagada: some quem ela seguia e quem a seguia
   assert.equal((await chamar("DELETE", "/interno/usuarios/3", null, h)).status, 204);
   assert.deepEqual((await chamar("GET", "/interno/contagem/1", null, h)).corpo, { seguidores: 0, seguindo: 0, euSigo: false });

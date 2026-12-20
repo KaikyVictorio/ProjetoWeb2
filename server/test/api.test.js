@@ -235,6 +235,59 @@ test("listas: CRUD e permissão", async () => {
   assert.equal((await api("GET", `/listas/${estado.lista}`)).status, 404);
 });
 
+test("listas: múltiplas obras, edição de descrição, prévia com capa e bloqueio de id externo", async () => {
+  const todas = (await api("GET", "/obras?limite=50")).corpo;
+  const semCapa = todas.find((o) => !o.imagem);
+  const comCapa = todas.filter((o) => o.imagem).slice(0, 3);
+  assert.ok(semCapa && comCapa.length === 3);
+
+  assert.equal(
+    (await api("POST", "/listas", { titulo: "Externa", obraIds: ["ol:OL123W"] }, estado.token)).status,
+    400
+  );
+
+  const criada = await api("POST", "/listas", {
+    titulo: "Várias obras",
+    descricao: "Descrição inicial com acentuação: café, ação.",
+    obraIds: [semCapa.id, comCapa[0].id, comCapa[1].id],
+  }, estado.token);
+  assert.equal(criada.status, 201);
+  assert.equal(criada.corpo.total, 3);
+  assert.deepEqual(criada.corpo.obraIds, [semCapa.id, comCapa[0].id, comCapa[1].id]);
+
+  const listagem = await api("GET", `/listas?usuario=${estado.eu}`);
+  const card = listagem.corpo.find((l) => l.id === criada.corpo.id);
+  assert.equal(card.total, 3);
+  assert.ok(card.obras[0].imagem);
+  assert.ok(card.obras[1].imagem);
+
+  const editada = await api("PUT", `/listas/${criada.corpo.id}`, {
+    titulo: "Várias obras",
+    descricao: "Descrição editada: coração & maçã!",
+    obraIds: [semCapa.id, comCapa[0].id, comCapa[1].id, comCapa[2].id],
+  }, estado.token);
+  assert.equal(editada.status, 200);
+  assert.equal(editada.corpo.total, 4);
+  assert.equal(editada.corpo.descricao, "Descrição editada: coração & maçã!");
+  assert.deepEqual(editada.corpo.obraIds, [semCapa.id, comCapa[0].id, comCapa[1].id, comCapa[2].id]);
+
+  const limpa = await api("PUT", `/listas/${criada.corpo.id}`, {
+    titulo: "Várias obras",
+    descricao: "   ",
+    obraIds: editada.corpo.obraIds,
+  }, estado.token);
+  assert.equal(limpa.status, 200);
+  assert.equal(limpa.corpo.descricao, "");
+  assert.equal(limpa.corpo.total, 4);
+
+  const relida = await api("GET", `/listas/${criada.corpo.id}`);
+  assert.equal(relida.status, 200);
+  assert.equal(relida.corpo.total, 4);
+  assert.equal(relida.corpo.descricao, "");
+
+  await api("DELETE", `/listas/${criada.corpo.id}`, null, estado.token);
+});
+
 test("usuários: busca, perfil, ids, editar e resumo da Ana", async () => {
   const busca = await api("GET", "/usuarios?q=souza");
   assert.equal(busca.corpo.length, 1);
@@ -289,6 +342,82 @@ test("usuários: busca, perfil, ids, editar e resumo da Ana", async () => {
 test("feed da comunidade", async () => {
   const feed = await api("GET", "/logs/feed?limite=5");
   assert.equal(feed.corpo.length, 5);
+});
+
+test("home: reviews recentes, atividade de amigos e listas recentes", async () => {
+  const reviews = await api("GET", "/logs/reviews-recentes?limite=3");
+  assert.equal(reviews.status, 200);
+  assert.equal(reviews.corpo.length, 3);
+  for (const r of reviews.corpo) {
+    assert.ok(r.texto && r.texto.length > 0);
+    assert.deepEqual(Object.keys(r.usuario).sort(), ["foto", "id", "nome", "usuario"]);
+    assert.deepEqual(Object.keys(r.obra).sort(), ["ano", "capa", "id", "tipo", "titulo"]);
+  }
+
+  // atividade de amigos exige login
+  assert.equal((await api("GET", "/logs/amigos")).status, 401);
+
+  // Ana segue anasouza e bruno (via tabela seguidores no seed; fallback quando serviço social está fora)
+  const amigos = await api("GET", "/logs/amigos?limite=10", null, estado.tokenAna);
+  assert.equal(amigos.status, 200);
+  assert.ok(amigos.corpo.length >= 2);
+  assert.ok(amigos.corpo.every((a) => ["anasouza", "brunolima"].includes(a.usuario.usuario)));
+  assert.deepEqual(Object.keys(amigos.corpo[0].usuario).sort(), ["foto", "id", "nome", "usuario"]);
+  assert.deepEqual(Object.keys(amigos.corpo[0].obra).sort(), ["ano", "capa", "id", "tipo", "titulo"]);
+
+  // listas recentes públicas com limite 3
+  const listas = await api("GET", "/listas?limite=3");
+  assert.equal(listas.status, 200);
+  assert.equal(listas.corpo.length, 3);
+  assert.ok(typeof listas.corpo[0].total === "number");
+});
+
+test("atividade de amigos unificada: 4 tipos, filtro de 2 meses e auth", async () => {
+  assert.equal((await api("GET", "/usuarios/me/atividade-amigos")).status, 401);
+
+  const brunoLogin = await api("POST", "/auth/login", { email: "brunolima@email.com", senha: "123456" });
+  assert.equal(brunoLogin.status, 200);
+  const tokenBruno = brunoLogin.corpo.token;
+  const obra = (await api("GET", "/obras?limite=1")).corpo[0];
+  const hoje = new Date().toISOString().slice(0, 10);
+
+  // Cria 1 log sem nota (finalizou), 1 log com nota (finalizou + avaliacao), 1 lista e 1 item na rotação
+  const logSimples = await api("POST", "/logs", { obraId: obra.id, nota: 0, data: hoje }, tokenBruno);
+  const logNota = await api("POST", "/logs", { obraId: obra.id, nota: 4.5, data: hoje }, tokenBruno);
+  const lista = await api("POST", "/listas", { titulo: "Lista teste amigos", obraIds: [obra.id] }, tokenBruno);
+  const rot = await api("POST", "/me/rotacao", { obraId: obra.id }, tokenBruno);
+  assert.equal(logSimples.status, 201);
+  assert.equal(logNota.status, 201);
+  assert.equal(lista.status, 201);
+  assert.equal(rot.status, 201);
+
+  try {
+    const res = await api("GET", "/usuarios/me/atividade-amigos?limite=10", null, estado.tokenAna);
+    assert.equal(res.status, 200);
+    const tipos = new Set(res.corpo.map((i) => i.tipo));
+    assert.ok(tipos.has("finalizou"), "deve incluir finalizou");
+    assert.ok(tipos.has("avaliacao"), "deve incluir avaliacao");
+    assert.ok(tipos.has("lista"), "deve incluir lista");
+    assert.ok(tipos.has("rotacao"), "deve incluir rotacao");
+
+    const ids = new Set(res.corpo.map((i) => i.id));
+    assert.equal(ids.size, res.corpo.length, "ids devem ser únicos entre tipos");
+    assert.ok(res.corpo.every((i) => ["anasouza", "brunolima"].includes(i.usuario.usuario)));
+
+    const aval = res.corpo.find((i) => i.id === `avaliacao-${logNota.corpo.id}`);
+    assert.equal(aval.nota, 4.5);
+    assert.deepEqual(Object.keys(aval.usuario).sort(), ["foto", "id", "nome", "usuario"]);
+    assert.deepEqual(Object.keys(aval.obra).sort(), ["capa", "id", "tipo", "titulo"]);
+
+    const li = res.corpo.find((i) => i.id === `lista-${lista.corpo.id}`);
+    assert.equal(li.lista.titulo, "Lista teste amigos");
+    assert.equal(li.obra, undefined);
+  } finally {
+    await api("DELETE", `/logs/${logSimples.corpo.id}`, null, tokenBruno);
+    await api("DELETE", `/logs/${logNota.corpo.id}`, null, tokenBruno);
+    await api("DELETE", `/listas/${lista.corpo.id}`, null, tokenBruno);
+    await api("DELETE", `/me/rotacao/${obra.id}`, null, tokenBruno);
+  }
 });
 
 test("integração com os serviços de favoritos e wishlist", async () => {

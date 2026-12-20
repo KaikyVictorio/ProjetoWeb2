@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { db } from "../db.js";
 import { exigirLogin } from "../auth.js";
-import { buscarLog, logJson, SELECT_LOG } from "../serializers.js";
+import { buscarLog, logHomeJson, logJson, SELECT_LOG, SELECT_LOG_HOME } from "../serializers.js";
+import { seguindoIds } from "../social.js";
 import { dataValida, ErroHttp, idParam, nota, paginacao, texto } from "../util.js";
 
 const router = Router();
@@ -42,6 +43,41 @@ router.get("/feed", async (req, res) => {
     [limite, offset]
   );
   res.json(linhas.map(logJson));
+});
+
+// GET /api/logs/reviews-recentes?limite=3   (reviews mais recentes de qualquer usuário)
+router.get("/reviews-recentes", async (req, res) => {
+  const { limite } = paginacao(req.query, 3, 20);
+  const linhas = await db.todos(
+    `${SELECT_LOG_HOME} WHERE l.texto <> '' ORDER BY l.data DESC, l.id DESC LIMIT $1`,
+    [limite]
+  );
+  res.json(linhas.map(logHomeJson));
+});
+
+// GET /api/logs/amigos?limite=10   (atividade dos usuários que o logado segue)
+router.get("/amigos", exigirLogin, async (req, res) => {
+  const { limite } = paginacao(req.query, 10, 50);
+  const ids = await seguindoIds(req.usuario.id);
+
+  // Usa os IDs ao vivo do serviço social; se ele estiver fora do ar, faz JOIN na tabela local
+  let linhas;
+  if (ids !== null) {
+    if (ids.length === 0) return res.json([]);
+    linhas = await db.todos(
+      `${SELECT_LOG_HOME} WHERE l.usuario_id = ANY($1::int[]) ORDER BY l.data DESC, l.id DESC LIMIT $2`,
+      [ids, limite]
+    );
+  } else {
+    linhas = await db.todos(
+      `${SELECT_LOG_HOME}
+       JOIN seguidores s ON s.seguido_id = l.usuario_id AND s.seguidor_id = $1
+       ORDER BY l.data DESC, l.id DESC LIMIT $2`,
+      [req.usuario.id, limite]
+    );
+  }
+
+  res.json(linhas.map(logHomeJson));
 });
 
 // POST /api/logs  { obraId, nota, texto, spoiler, jaFeito, data }
