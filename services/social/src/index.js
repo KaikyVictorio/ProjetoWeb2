@@ -99,13 +99,10 @@ app.get("/interno/contagem/:id", somenteInterno, async (req, res) => {
 });
 
 // GET /interno/seguindo-ids/:id -> IDs seguidos pelo usuário (usado pelo monólito na Home)
-app.get("/interno/seguindo-ids/:id", somenteInterno, (req, res) => {
+app.get("/interno/seguindo-ids/:id", somenteInterno, async (req, res) => {
   const id = idParam(req.params.id, "Usuário");
-  const ids = db
-    .prepare("SELECT seguido_id AS id FROM seguidores WHERE seguidor_id = ?")
-    .all(id)
-    .map((l) => l.id);
-  res.json({ ids });
+  const linhas = await db.todos("SELECT seguido_id AS id FROM seguidores WHERE seguidor_id = $1", [id]);
+  res.json({ ids: linhas.map((l) => l.id) });
 });
 
 // DELETE /interno/usuarios/:id  -> o monólito avisa que a conta foi apagada

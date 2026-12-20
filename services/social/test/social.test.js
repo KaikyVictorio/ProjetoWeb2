@@ -160,7 +160,7 @@ test("listas ordenam do mais recente, validam id e limitam em 100", async () => 
   const { db } = await import("../src/db.js");
   for (let i = 10; i < 120; i++) {
     USUARIOS.push({ id: i, nome: `U${i}`, usuario: `u${i}`, foto: "" });
-    db.prepare("INSERT INTO seguidores (seguidor_id, seguido_id) VALUES (?, ?)").run(i, 1);
+    await db.query("INSERT INTO seguidores (seguidor_id, seguido_id) VALUES ($1, $2)", [i, 1]);
   }
   const padrao = await chamar("GET", "/usuarios/1/seguidores");
   assert.equal(padrao.status, 200);
@@ -171,7 +171,7 @@ test("listas ordenam do mais recente, validam id e limitam em 100", async () => 
   assert.equal(acima.status, 200);
   assert.equal(acima.corpo.length, 100);
 
-  db.prepare("DELETE FROM seguidores WHERE seguidor_id >= 10").run();
+  await db.query("DELETE FROM seguidores WHERE seguidor_id >= 10");
   USUARIOS.length = 3;
 });
 
