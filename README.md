@@ -87,6 +87,21 @@ O front-end fala só com o **gateway**; ele roteia cada caminho para o serviço 
 
 ## Deploy (CD)
 
+### Testar o CD sem fazer deploy
+Três níveis, do mais simples ao mais completo. Nenhum precisa de EC2, RDS ou secrets.
+
+1. **Localmente, sem GitHub:** `./scripts/verificar.sh` (testes, E2E normal e em modo produção) e, para testar o compose de produção com as imagens `prod`:
+   ```
+   cp .env.prod-teste.example .env.prod-teste
+   docker compose --env-file .env.prod-teste -f docker-compose.prod.yml -f docker-compose.prod-teste.yml up --build
+   ```
+   Abra http://localhost:8080. Usa um Postgres em container no lugar do RDS e valores fictícios de segredos (exige Docker Compose 2.24+).
+2. **No GitHub, só construindo as imagens:** crie a variável `DEPLOY_ATIVO=true` e rode Actions > **CD** > Run workflow com `modo = sem-publicar`. Constrói as 7 imagens `prod` sem enviar nada.
+3. **No GitHub, publicando no GHCR sem deploy:** mesmo caminho com `modo = somente-imagens`. Testa o login e a permissão de escrita no GHCR. Só o modo `completo` (e o disparo automático após o CI) executa o job `deploy` por SSH.
+
+O botão "Run workflow" só aparece depois que o `cd.yml` está na `main`.
+
+
 1. O workflow **CI** roda em `main`/`develop`. Quando passa em `main`, o **CD** (`.github/workflows/cd.yml`) publica as 7 imagens (`target: prod`) no GHCR como `ghcr.io/<dono>/projetoweb2-<nome>` com as tags `latest` e o SHA do commit.
 2. O job `deploy` copia `docker-compose.prod.yml` para `~/estante/` na EC2 e executa `docker compose pull && up -d` por SSH.
 3. **Ligar o CD:** crie a variável de repositório `DEPLOY_ATIVO=true`. Sem ela o CD é ignorado (não falha).

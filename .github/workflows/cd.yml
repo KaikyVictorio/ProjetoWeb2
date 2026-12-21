@@ -7,6 +7,15 @@ on:
     branches: [main]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      modo:
+        description: "completo = imagens + deploy | somente-imagens = publica no GHCR sem deploy | sem-publicar = só constrói (não envia nada)"
+        type: choice
+        default: sem-publicar
+        options:
+          - sem-publicar
+          - somente-imagens
+          - completo
 
 permissions:
   contents: read
@@ -50,7 +59,8 @@ jobs:
         with:
           context: ${{ matrix.contexto }}
           target: prod
-          push: true
+          # No modo "sem-publicar" (teste manual) só constrói; nos demais, envia ao GHCR
+          push: ${{ github.event_name != 'workflow_dispatch' || inputs.modo != 'sem-publicar' }}
           tags: |
             ${{ steps.img.outputs.repo }}:${{ github.event.workflow_run.head_sha || github.sha }}
             ${{ steps.img.outputs.repo }}:latest
@@ -59,6 +69,8 @@ jobs:
 
   deploy:
     needs: imagens
+    # Só faz deploy no disparo automático (após o CI) ou no modo "completo"
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.modo == 'completo' }}
     runs-on: ubuntu-latest
     environment: producao
     steps:

@@ -1,0 +1,59 @@
+# Testa o compose de PRODUÇÃO na sua máquina, sem AWS, sem GHCR e sem RDS:
+# constrói as imagens `prod` localmente e usa um Postgres em container no lugar do RDS.
+#
+#   cp .env.prod-teste.example .env.prod-teste
+#   docker compose --env-file .env.prod-teste -f docker-compose.prod.yml -f docker-compose.prod-teste.yml up --build
+#
+# Abra http://localhost:8080 (exige Docker Compose v2.24 ou mais novo por causa do `!override`).
+# Para zerar tudo: docker compose --env-file .env.prod-teste -f docker-compose.prod.yml -f docker-compose.prod-teste.yml down -v
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: teste
+      POSTGRES_PASSWORD: teste
+      POSTGRES_DB: estante
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U teste -d estante"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  client:
+    build: { context: ./client, target: prod }
+    ports: !override
+      - "8080:80"
+
+  gateway:
+    build: { context: ./gateway, target: prod }
+
+  server:
+    build: { context: ./server, target: prod }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://teste:teste@db:5432/estante
+
+  catalogo:
+    build: { context: ./services/catalogo, target: prod }
+
+  social:
+    build: { context: ./services/social, target: prod }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://teste:teste@db:5432/social
+
+  favoritos:
+    build: { context: ./services/favoritos, target: prod }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://teste:teste@db:5432/favoritos
+
+  wishlist:
+    build: { context: ./services/wishlist, target: prod }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://teste:teste@db:5432/wishlist
