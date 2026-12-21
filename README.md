@@ -77,7 +77,7 @@ O front-end fala só com o **gateway**; ele roteia cada caminho para o serviço 
 - Quando uma conta ou obra é apagada, o server chama `DELETE /interno/usuarios/:id` e `DELETE /interno/obras/:id` nos serviços para remover os dados órfãos. Se um serviço estiver fora do ar o server segue funcionando e registra o aviso no log.
 - Cache do catálogo: `REDIS_URL` liga o cache (TTL em `CACHE_TTL_SEGUNDOS`, padrão 600). Sem Redis tudo funciona, só sem cache. Respostas parciais (alguma fonte caiu) não são guardadas.
 
-**Bancos no Docker local:** `db/init/01-bancos-dos-servicos.sql` cria `social`, `favoritos` e `wishlist` na primeira subida do volume `dbdata`. Se o volume já existir, crie-os à mão (comando no comentário do arquivo).
+**Bancos no Docker local:** `db/init/01-bancos-dos-servicos.sql` cria `social`, `favoritos` e `wishlist` na primeira subida do volume `dbdata`. Mesmo com um volume antigo, cada serviço **cria o próprio banco se ele não existir** e espera o Postgres ficar pronto, então não é preciso criar nada à mão.
 
 **Teste ponta a ponta (sem Docker):** `PG_URL_BASE=postgres://estante:estante@localhost:5432 node scripts/e2e.mjs` sobe gateway + serviços como processos, passa por cadastro, favoritos, wishlist, seguir, catálogo e confere que apagar conta/obra limpa os dados nos três bancos. Com `E2E_PRODUCAO=1` ele imita as imagens `prod` (instala com `npm ci --omit=dev` e sobe com `NODE_ENV=production`). Os dois modos rodam no CI (job `e2e`).
 
@@ -86,6 +86,21 @@ O front-end fala só com o **gateway**; ele roteia cada caminho para o serviço 
 **Testes:** `npm test` em `server`, `services/social`, `services/favoritos`, `services/wishlist` (precisam de `DATABASE_URL`), `services/catalogo` e `gateway` (sem banco nem rede).
 
 ## Deploy (CD)
+
+### Testar o CD sem fazer deploy
+Três níveis, do mais simples ao mais completo. Nenhum precisa de EC2, RDS ou secrets.
+
+1. **Localmente, sem GitHub:** `./scripts/verificar.sh` (testes, E2E normal e em modo produção) e, para testar o compose de produção com as imagens `prod`:
+   ```
+   cp .env.prod-teste.example .env.prod-teste
+   docker compose --env-file .env.prod-teste -f docker-compose.prod.yml -f docker-compose.prod-teste.yml up --build
+   ```
+   Abra http://localhost:8080. Usa um Postgres em container no lugar do RDS e valores fictícios de segredos (exige Docker Compose 2.24+).
+2. **No GitHub, só construindo as imagens:** crie a variável `DEPLOY_ATIVO=true` e rode Actions > **CD** > Run workflow com `modo = sem-publicar`. Constrói as 7 imagens `prod` sem enviar nada.
+3. **No GitHub, publicando no GHCR sem deploy:** mesmo caminho com `modo = somente-imagens`. Testa o login e a permissão de escrita no GHCR. Só o modo `completo` (e o disparo automático após o CI) executa o job `deploy` por SSH.
+
+O botão "Run workflow" só aparece depois que o `cd.yml` está na `main`.
+
 
 1. O workflow **CI** roda em `main`/`develop`. Quando passa em `main`, o **CD** (`.github/workflows/cd.yml`) publica as 7 imagens (`target: prod`) no GHCR como `ghcr.io/<dono>/projetoweb2-<nome>` com as tags `latest` e o SHA do commit.
 2. O job `deploy` copia `docker-compose.prod.yml` para `~/estante/` na EC2 e executa `docker compose pull && up -d` por SSH.

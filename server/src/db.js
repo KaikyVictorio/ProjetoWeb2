@@ -38,7 +38,7 @@ export async function inicializarBanco() {
 // ADMIN_EMAILS (lista separada por vírgula) promove contas JÁ EXISTENTES a admin ao subir o server.
 // Não vale no cadastro de propósito: o e-mail não é verificado, então quem cadastrasse
 // primeiro um e-mail "de admin" ganharia o painel.
-async function promoverAdmins() {
+export async function promoverAdmins() {
   const emails = (process.env.ADMIN_EMAILS || "")
     .split(",")
     .map((e) => e.trim().toLowerCase())

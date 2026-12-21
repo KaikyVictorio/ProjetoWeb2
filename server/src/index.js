@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { inicializarBanco } from "./db.js";
+import { inicializarBanco, promoverAdmins } from "./db.js";
 import { popularSeVazio } from "./seed.js";
 import authRouter from "./routes/auth.js";
 import usuariosRouter from "./routes/usuarios.js";
@@ -45,6 +45,8 @@ app.use((erro, _req, res, _next) => {
 
 await inicializarBanco();
 if (process.env.SEED !== "false") await popularSeVazio();
+// de novo, depois do seed: num banco novo a conta de exemplo só passa a existir agora
+await promoverAdmins();
 
 const PORT = process.env.PORT || 3001;
 if (process.env.NODE_ENV !== "test") {
